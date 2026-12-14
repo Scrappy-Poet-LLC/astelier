@@ -28,6 +28,10 @@ def main(argv=None) -> int:
         return 2
     try:
         workspace.checkpoint(root, args[0].strip())
+    except workspace.UnsafeGitConfig:
+        print("Saving a version was stopped because something in your workspace's history "
+              "settings looks wrong. Ask for help before continuing.")
+        return 2
     except (OSError, subprocess.CalledProcessError):
         print("Your checkpoint couldn't be saved.")
         return 1

@@ -47,6 +47,28 @@ class WorkspaceTest(unittest.TestCase):
         self.assertFalse(marker.exists())
         self.assertEqual(self.log()[0], "Add a note")
 
+    def test_checkpoint_refuses_config_that_runs_code(self):
+        workspace.init(self.root, "Ana")
+        before = self.log()
+        marker = self.base / "filter-ran"
+        self.git("config", "--local", "filter.x.clean", f"touch '{marker}'; cat")
+        (self.root / ".gitattributes").write_text("* filter=x\n")
+        (self.root / "note.txt").write_text("hi")
+        with self.assertRaises(workspace.UnsafeGitConfig):
+            workspace.checkpoint(self.root, "Add a note")
+        self.assertFalse(marker.exists())
+        self.assertEqual(self.log(), before)
+
+    def test_unsafe_config_keys(self):
+        for key in ("filter.x.clean", "gpg.program", "include.path", "includeIf.gitdir:~/x.path",
+                    "alias.st", "core.sshCommand", "core.pager", "diff.external",
+                    "diff.png.textconv"):
+            self.assertTrue(workspace._unsafe_key(key), key)
+        for key in ("user.name", "user.email", "core.bare", "core.filemode",
+                    "core.repositoryformatversion", "core.logallrefupdates", "core.ignorecase",
+                    "core.precomposeunicode"):
+            self.assertFalse(workspace._unsafe_key(key), key)
+
     def test_init_creates_layout_and_first_checkpoint(self):
         workspace.init(self.root, "Ana")
         for rel in (".gitignore", "CLAUDE.md", "Home.html", "design-system/tokens.css",
@@ -160,6 +182,14 @@ class WorkspaceTest(unittest.TestCase):
         self.assertEqual(self.log()[0], "Add a note")
         r = run("pack-checkpoint", "Again")
         self.assertEqual((r.returncode, r.stdout), (0, ""))
+        self.assertEqual(len(self.log()), 2)
+        self.git("config", "--local", "gpg.program", "/bin/true")
+        (self.root / "b.txt").write_text("b")
+        r = run("pack-checkpoint", "Add b")
+        self.assertEqual(r.returncode, 2)
+        self.assertEqual(r.stdout, "Saving a version was stopped because something in your "
+                                   "workspace's history settings looks wrong. Ask for help "
+                                   "before continuing.\n")
         self.assertEqual(len(self.log()), 2)
 
 

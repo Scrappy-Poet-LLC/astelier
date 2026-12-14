@@ -54,6 +54,8 @@ PACK_ASK = [
     "Bash(trash *)",
     f"Bash({NAME}-trash *)",
     "Bash(osascript *)",
+    # Workspace git config can make an unprompted checkpoint run code.
+    "Bash(git config *)",
 ]
 
 # The pack's own status and checkpoint helpers run without a prompt; auto mode's

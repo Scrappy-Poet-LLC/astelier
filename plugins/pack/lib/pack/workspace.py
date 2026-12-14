@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import fnmatch
 import html
+import os
 import shutil
 import subprocess
 from datetime import datetime
@@ -17,13 +19,36 @@ SYSTEM_TRASH = "/usr/bin/trash"
 
 
 # Checkpoints run without a permission prompt, so nothing inside the workspace's
-# own git setup (hooks, fsmonitor) may run code when git is called.
-_SAFE_GIT = ("-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false")
+# own git setup (hooks, fsmonitor, attributes, signing, system config) may run code
+# when git is called.
+_SAFE_GIT = ("-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false",
+             "-c", "commit.gpgsign=false", "-c", "core.attributesFile=/dev/null")
+
+# Local config keys that can make `add` or `commit` run a program; a checkpoint
+# refuses to run while any is set. Compared lowercase.
+_UNSAFE_KEYS = ("filter.*", "gpg.*", "include.*", "includeif.*", "alias.*",
+                "core.sshcommand", "core.pager", "diff.external", "*.textconv")
+
+
+class UnsafeGitConfig(Exception):
+    """The workspace's own git config could run a program during a checkpoint."""
 
 
 def _run_git(root: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess:
+    env = {**os.environ, "GIT_CONFIG_NOSYSTEM": "1"}
     return subprocess.run(["git", *_SAFE_GIT, "-C", str(root), *args], check=check,
-                          capture_output=True, text=True)
+                          capture_output=True, text=True, env=env)
+
+
+def _unsafe_key(key: str) -> bool:
+    key = key.lower()
+    return any(fnmatch.fnmatchcase(key, pattern) for pattern in _UNSAFE_KEYS)
+
+
+def _check_local_config(root: Path) -> None:
+    listing = _run_git(root, "config", "--local", "--name-only", "--list").stdout
+    if any(_unsafe_key(key) for key in listing.splitlines()):
+        raise UnsafeGitConfig
 
 
 def _git(root: Path, *args: str) -> str:
@@ -80,8 +105,13 @@ def init(root: Path, friend_name: str) -> None:
 
 
 def checkpoint(root: Path, message: str) -> bool:
-    """Save everything that changed under `message`. False when nothing changed."""
+    """Save everything that changed under `message`. False when nothing changed.
+
+    Raises UnsafeGitConfig, saving nothing, when the workspace's local git
+    config could run a program.
+    """
     root = Path(root)
+    _check_local_config(root)
     _git(root, "add", "-A")
     if not _git(root, "status", "--porcelain").strip():
         return False

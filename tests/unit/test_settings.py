@@ -29,6 +29,7 @@ EXPECTED_DENY = [
 EXPECTED_ASK = [
     "Bash(brew *)", "Bash(npm install -g *)", "Bash(npm i -g *)", "Bash(pip install *)",
     "Bash(pip3 install *)", "Bash(trash *)", "Bash(pack-trash *)", "Bash(osascript *)",
+    "Bash(git config *)",
 ]
 EXPECTED_ALLOW = ["Bash(pack-status)", "Bash(pack-status *)", "Bash(pack-checkpoint *)"]
 
