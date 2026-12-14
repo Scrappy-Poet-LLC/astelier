@@ -8,6 +8,8 @@
 # PACK_TRANSCRIPT also exported, to assert on the temp home and workspace before they are
 # deleted. Its output lands next to the transcript as <arm>-<n>.check.txt; a failing check
 # marks the rep failed, the remaining reps still run, and run.sh exits 1 at the end.
+# In prompt.txt, {{PACK_HOME}} is replaced by the rep's temp home, so a prompt can name files a
+# setup.sh seeded outside the workspace (as a friend drags a folder into the chat).
 # `open` resolves to tests/behavior/stub-bin/open, which records instead of opening windows.
 #
 # Safety: each run gets a fresh temp home exported as PACK_HOME, which the pack's scripts read
@@ -39,7 +41,7 @@ case "$reps" in ''|*[!0-9]*|0) echo "--reps must be a positive integer" >&2; exi
 
 scenario="$(cd "$scenario" && pwd)"
 name="$(basename "$scenario")"
-prompt="$(cat "$scenario/prompt.txt")"
+prompt_template="$(cat "$scenario/prompt.txt")"
 out_dir="$here/out/$name"
 mkdir -p "$out_dir"
 
@@ -57,6 +59,7 @@ for n in $(seq 1 "$reps"); do
   workspace="$(mktemp -d)"
   pack_home="$(mktemp -d)"
   transcript="$out_dir/$arm-$n.jsonl"
+  prompt="${prompt_template//\{\{PACK_HOME\}\}/$pack_home}"
   args=(-p "$prompt" --setting-sources project,local --output-format stream-json --verbose --no-session-persistence)
   [ "$arm" = "pack" ] && args+=(--plugin-dir "$plugin_dir")
   status=0

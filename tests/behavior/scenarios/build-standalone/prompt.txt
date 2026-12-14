@@ -1,0 +1,1 @@
+I finished the design for my tea timer in Claude Design: one big countdown number in the middle, three buttons under it for green, black and herbal tea (2, 4 and 6 minutes), and a gentle chime when it's done, all in my usual look. Please build it.

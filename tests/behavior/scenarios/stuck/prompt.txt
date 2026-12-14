@@ -1,0 +1,1 @@
+The sketch board is still empty. First you changed where it looks for the list of sketches: still broken. Then you rewrote how it loads the list: still broken. It's still showing nothing.
