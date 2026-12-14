@@ -1,8 +1,8 @@
 # astelier
 
-**astelier** /a.stɛ.ljɛʁ/ (*ah-steh-LYEHR*) *noun*, Old French
+**astelier** /a.stɛ.ljɛʁ/ (*ah-steh-LYEHR*) *noun*, Middle French
 
-1. A carpenter's workshop. From *astele*, "splinter, wood shaving", with the collective *-ier*: originally "a pile of wood shavings", the place where they pile up. The ancestor of modern French *atelier*.
+1. A carpenter's workshop. Attested in 1332 as "a pile of wood". From *astelle*, "small piece of wood, splint" (Latin *assula*, "chip, shaving, splinter"), with the collective *-ier*: a pile of wood shavings, then the place where they pile up. The ancestor of modern French *atelier*.
 
 ---
 
