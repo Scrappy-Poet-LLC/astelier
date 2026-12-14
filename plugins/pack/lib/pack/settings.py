@@ -92,6 +92,13 @@ PACK_SETTINGS = {
 }
 
 
+# Allow rules earlier builds granted and the pack now takes back: plain `open` can launch
+# apps, scripts and URLs without a prompt; pack-show opens workspace documents instead.
+RETIRED_ALLOW = [
+    "Bash(open *)",
+]
+
+
 class UnreadableSettings(Exception):
     """The existing settings file exists but isn't a readable JSON object."""
 
@@ -142,6 +149,8 @@ def merge(existing: dict, model: str = "opus") -> dict:
     out = copy.deepcopy(existing)
     pack = copy.deepcopy(PACK_SETTINGS)
     pack["model"] = model
+    # The fallback covers overloads of the main model, so it's always the other one.
+    pack["fallbackModel"] = ["opus"] if model == "sonnet" else ["sonnet"]
 
     for key in ("model", "fallbackModel", "autoContinueAtUsageLimit"):
         out[key] = pack[key]
@@ -154,8 +163,9 @@ def merge(existing: dict, model: str = "opus") -> dict:
         current = perms.get(key)
         perms[key] = _union(current if isinstance(current, list) else [], pack["permissions"][key])
     current = perms.get("allow")
-    perms["allow"] = _union(prune_allows(current) if isinstance(current, list) else [],
-                            pack["permissions"]["allow"])
+    kept = [r for r in prune_allows(current) if r not in RETIRED_ALLOW] \
+        if isinstance(current, list) else []
+    perms["allow"] = _union(kept, pack["permissions"]["allow"])
     out["permissions"] = perms
 
     for key in ("extraKnownMarketplaces", "enabledPlugins"):

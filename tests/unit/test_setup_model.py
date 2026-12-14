@@ -42,6 +42,7 @@ class SetupModelTest(unittest.TestCase):
         self.assertEqual(r.stdout, "From your next session, I'll work on Sonnet.\n")
         got = self.read()
         self.assertEqual(got["model"], "sonnet")
+        self.assertEqual(got["fallbackModel"], ["opus"])
         self.assertEqual(got["theme"], "dark")
         self.assertEqual(got["permissions"]["defaultMode"], "auto")
         self.assertEqual(state.read()["model"], "sonnet")
@@ -57,6 +58,7 @@ class SetupModelTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0)
         self.assertEqual(r.stdout, "From your next session, I'll work on Opus.\n")
         self.assertEqual(self.read()["model"], "opus")
+        self.assertEqual(self.read()["fallbackModel"], ["sonnet"])
         self.assertEqual(state.read()["model"], "opus")
 
     def test_only_opus_or_sonnet(self):

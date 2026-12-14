@@ -1,0 +1,102 @@
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+from pack import paths, state
+
+BIN = Path(__file__).resolve().parents[2] / "plugins" / "pack" / "bin"
+
+
+class WorkspaceGuardTest(unittest.TestCase):
+    """`pack-setup workspace`, `pack-setup profile --workspace` and `pack-show` refuse a
+    workspace that is missing, not a folder, too broad, or under ~/Library."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.base = Path(self.tmp.name).resolve()
+        self.home = self.base / "home"
+        (self.home / "Library" / "Mail").mkdir(parents=True)
+        empty = self.base / "gitconfig"
+        empty.write_text("")
+        self.env = {**os.environ, "PACK_HOME": str(self.home), "GIT_CONFIG_GLOBAL": str(empty),
+                    "GIT_CONFIG_NOSYSTEM": "1", "PACK_STAMP": "20260101-000000"}
+        saved = os.environ.get("PACK_HOME")
+        os.environ["PACK_HOME"] = str(self.home)
+        self.addCleanup(lambda: os.environ.pop("PACK_HOME") if saved is None
+                        else os.environ.__setitem__("PACK_HOME", saved))
+        (self.base / "a-file").write_text("x")
+
+    def run_bin(self, script, *args):
+        return subprocess.run([sys.executable, "-I", str(BIN / script), *args],
+                              capture_output=True, text=True, env=self.env)
+
+    def bad(self):
+        return {
+            "missing": self.base / "nope",
+            "not a folder": self.base / "a-file",
+            "the disk": Path("/"),
+            "home": self.home,
+            "an ancestor of home": self.base,
+            "Library": self.home / "Library",
+            "under Library": self.home / "Library" / "Mail",
+        }
+
+    def test_problem_for_each_unsafe_folder(self):
+        for label, folder in self.bad().items():
+            self.assertIsNotNone(paths.workspace_problem(folder), label)
+        ok = self.home / "Ana's Tools Café"
+        ok.mkdir()
+        self.assertIsNone(paths.workspace_problem(ok))
+
+    def test_setup_workspace_refuses(self):
+        for label, folder in self.bad().items():
+            r = self.run_bin("pack-setup", "workspace", str(folder))
+            self.assertEqual(r.returncode, 2, label)
+            self.assertTrue(r.stdout.strip().endswith("nothing was done."), (label, r.stdout))
+            self.assertNotIn("/", r.stdout, label)
+            self.assertFalse((folder / ".git").exists(), label)
+            self.assertEqual(state.read()["workspace"], "", label)
+
+    def test_setup_profile_workspace_refuses(self):
+        for label, folder in self.bad().items():
+            r = self.run_bin("pack-setup", "profile", "--name", "Ana", "--workspace", str(folder))
+            self.assertEqual(r.returncode, 2, label)
+            self.assertTrue(r.stdout.strip().endswith("nothing was done."), (label, r.stdout))
+            self.assertFalse((self.home / ".claude" / "pack" / "profile.md").exists(), label)
+
+    def test_show_refuses_an_unsafe_recorded_workspace(self):
+        for label, folder in self.bad().items():
+            state.write({**state.read(), "workspace": str(folder)})
+            r = self.run_bin("pack-show", "index.html")
+            self.assertEqual(r.returncode, 2, label)
+            self.assertTrue(r.stdout.strip().endswith("nothing was done."), (label, r.stdout))
+
+    def test_show_uses_the_recorded_workspace_not_the_profile(self):
+        from pack import profile
+        real = self.home / "Tools"
+        real.mkdir()
+        (real / "index.html").write_text("x")
+        decoy = self.home / "Decoy"
+        decoy.mkdir()
+        (decoy / "index.html").write_text("x")
+        state.write({**state.read(), "workspace": str(real)})
+        profile.write(profile.Profile(name="Ana", workspace=str(decoy)), "20260101-000000")
+        log = self.base / "opened.log"
+        stub = self.base / "stub"
+        stub.mkdir()
+        (stub / "open").write_text(f'#!/bin/sh\nprintf "%s\\n" "$@" >> "{log}"\n')
+        (stub / "open").chmod(0o755)
+        self.env["PATH"] = f"{stub}:{self.env['PATH']}"
+        r = self.run_bin("pack-show", "index.html")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertEqual(log.read_text().strip(), str((real / "index.html").resolve()))
+
+
+if __name__ == "__main__":
+    unittest.main()

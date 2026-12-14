@@ -12,7 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "lib"))
 
-from pack import migrations, profile, settings, state, status, workspace  # noqa: E402
+from pack import migrations, paths, profile, settings, state, status, workspace  # noqa: E402
 
 
 def _stamp() -> str:
@@ -84,7 +84,7 @@ def _model(choice: str) -> int:
         current["model"] = choice
         state.write(current)
     except OSError:
-        print("Your choice of model couldn't be saved.")
+        print("Your choice of model couldn't be saved, so the switch may not stick.")
         return 1
     if not _record("settings"):
         return 1
@@ -124,6 +124,10 @@ def _show() -> int:
 
 
 def _workspace(args) -> int:
+    problem = paths.workspace_problem(Path(args.root))
+    if problem:
+        print(problem)
+        return 2
     p = profile.read()
     try:
         workspace.init(Path(args.root).expanduser().absolute(), (p.name if p else "") or "Me")
@@ -140,6 +144,11 @@ def _profile(args) -> int:
     if args.explain is not None and args.explain not in profile.EXPLAIN_LEVELS:
         print("Explaining can be just-do-it, a-little or teach-me.")
         return 2
+    if args.workspace is not None:
+        problem = paths.workspace_problem(Path(args.workspace))
+        if problem:
+            print(problem)
+            return 2
     p = profile.read() or profile.Profile()
     for key in ("name", "tone", "explain", "workspace"):
         value = getattr(args, key)

@@ -6,6 +6,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from pack import show
 
@@ -63,6 +64,35 @@ class ShowTest(unittest.TestCase):
         outside = self.file("elsewhere/page.html", root=self.base)
         (self.root / "timer" / "link.html").symlink_to(outside)
         self.refused("timer/link.html")
+
+    def swapped_after_check(self, rel, swap, edit=False):
+        """Runs show with `swap` applied between the check and the open."""
+        check = show.secrets_file if edit else show.viewable
+
+        def check_then_swap(root, target):
+            checked = check(root, target)
+            swap()
+            return checked
+        name = "secrets_file" if edit else "viewable"
+        with mock.patch.object(show, name, side_effect=check_then_swap):
+            self.refused(rel, edit)
+
+    def test_swap_for_a_symlink_after_check_refused(self):
+        page = self.file("timer/index.html")
+        outside = self.file("elsewhere/evil.html", root=self.base)
+
+        def swap():
+            page.unlink()
+            page.symlink_to(outside)
+        self.swapped_after_check("timer/index.html", swap)
+
+    def test_swap_for_another_file_after_check_refused(self):
+        secrets = self.file("timer/data/secrets.txt")
+        other = self.file("timer/data/other.txt")
+
+        def swap():
+            os.replace(other, secrets)
+        self.swapped_after_check("timer/data/secrets.txt", swap, edit=True)
 
     def test_missing_file_refused(self):
         self.refused("timer/nothing.html")

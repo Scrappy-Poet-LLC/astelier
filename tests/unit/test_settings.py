@@ -109,6 +109,13 @@ class SettingsTest(unittest.TestCase):
             self.assertEqual(perms["deny"].count(rule), 1)
         self.assertEqual(perms["allow"], ["Bash(ls *)"] + EXPECTED_ALLOW)
 
+    def test_retired_open_allow_removed(self):
+        self.write({"permissions": {"allow": ["Bash(open *)", "Bash(ls *)"]}})
+        self.assertEqual(self.run_cli().returncode, 0)
+        allow = self.read()["permissions"]["allow"]
+        self.assertNotIn("Bash(open *)", allow)
+        self.assertEqual(allow, ["Bash(ls *)"] + EXPECTED_ALLOW)
+
     def test_prune_allows_matches_whole_commands(self):
         allow = ["Bash(git push origin main)", "Bash(git status *)", "Bash(sh)",
                  "Bash(shellcheck *)", "Bash(rmdir x)", "Bash(security find-generic-password *)",

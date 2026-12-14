@@ -124,15 +124,17 @@ class ProfileTest(unittest.TestCase):
         self.assertEqual((len(p.name), len(p.tone), len(p.interests[0])), (200, 200, 200))
 
     def test_at_imports_neutralized(self):
+        folder = self.home / "x @y"
+        folder.mkdir()
         r = self.cli("--name", "@~/.ssh/id_rsa", "--tone", "calm @/etc/hosts",
-                     "--interest", "@notes.md", "--workspace", "/tmp/x @y")
+                     "--interest", "@notes.md", "--workspace", str(folder))
         self.assertEqual(r.returncode, 0, r.stdout)
         text = profile.profile_path().read_text()
         self.assertNotIn("@", text)
         p = profile.read()
         self.assertFalse(any(v.startswith("@") or " @" in v
                              for v in (p.name, p.tone, *p.interests)))
-        self.assertEqual(p.workspace, "/tmp/x @y")  # a path is kept exactly, only escaped
+        self.assertEqual(p.workspace, str(folder))  # a path is kept exactly, only escaped
 
     def test_cli_success_message_has_no_path(self):
         r = self.cli("--name", "Ana")

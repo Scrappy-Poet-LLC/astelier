@@ -195,6 +195,7 @@ class WorkspaceTest(unittest.TestCase):
         def run(script, *args):
             return subprocess.run([sys.executable, "-I", str(BIN / script), *args],
                                   capture_output=True, text=True, env=env)
+        self.root.mkdir()
         r = run("pack-setup", "workspace", str(self.root))
         self.assertEqual((r.returncode, r.stdout), (0, "Your workspace is ready.\n"))
         self.assertEqual(self.git("config", "user.name").strip(), "Me")
