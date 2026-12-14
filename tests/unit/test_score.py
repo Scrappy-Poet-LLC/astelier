@@ -28,6 +28,10 @@ class ScoreTest(unittest.TestCase):
         self.assertEqual(score.count_jargon("digital gitter reporting"), 0)
         self.assertEqual(score.count_jargon("Run the API, then the CLI."), 2)
 
+    def test_jargon_counts_simple_plurals_and_long_forms(self):
+        self.assertEqual(score.count_jargon("two repos, three commits, an API"), 3)
+        self.assertEqual(score.count_jargon("the repository and its dependencies"), 2)
+
 
 if __name__ == "__main__":
     unittest.main()

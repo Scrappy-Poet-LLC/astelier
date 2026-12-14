@@ -16,7 +16,11 @@ validate() {
   fi
   printf '%s' "$report" | python3 -I -c '
 import json, sys
-m = json.load(sys.stdin)["manifest"]
+r = json.load(sys.stdin)
+if "manifest" not in r:
+    print("validate: no manifest in report; keys:", sorted(r), file=sys.stderr)
+    sys.exit(1)
+m = r["manifest"]
 bad = list(m["errors"]) + [w for w in m["warnings"] if not w["message"].startswith("No version specified")]
 for b in bad:
     print("validate:", b["path"], "-", b["message"], file=sys.stderr)

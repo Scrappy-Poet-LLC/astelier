@@ -19,10 +19,18 @@ Observed with Claude Code 2.1.347 (`scenarios/probe-instructions`: asks whether 
 
 - With `--setting-sources project,local`, the user's `~/.claude/CLAUDE.md` did not load: the model answered NO. The same prompt run without that flag answered YES, so the probe does tell the two cases apart.
 - Stream-json transcripts do not include instruction attachments, so the probe asks the model rather than reading the transcript. It rests on the model's self-report.
-- Results are therefore not confounded by the user's personal style rules. Compare the pack arm against the control arm, not against absolute thresholds, since the model's default style still varies run to run.
+- This shows no sign of confounding by the user's personal style rules (single self-report). Compare the pack arm against the control arm, not against absolute thresholds, since the model's default style still varies run to run.
 
 ## Plugin facts observed headless
 
 - A plugin's `bin/` directory is on `PATH` under `--plugin-dir`: a throwaway `bin/pack-hello` ran by bare name from the Bash tool and printed `hello`.
 - Plugin skills are namespaced: a skill `hello-probe` in plugin `pack` appeared as `pack:hello-probe`, was invoked through the Skill tool, and could then run `pack-hello`.
 - A headless run prints `Warning: no stdin data received` unless stdin is redirected, so `run.sh` redirects it from `/dev/null`.
+
+## Skill `model` and `effort` frontmatter observed headless
+
+Probe: a throwaway plugin skill with `model: haiku` and `effort: low`, one rep each.
+
+- Invoked as `/pack:effort-probe`: the init event and every assistant message in the turn reported `claude-haiku-5-5`, and the result's `modelUsage` listed only that model. The `model` frontmatter applied.
+- Claude invoked it unprompted (prompt "run the effort probe skill", Skill tool call `pack:effort-probe`): init, every assistant message and `modelUsage` reported `claude-opus-5-5`. The `model` frontmatter did not apply.
+- Effort: the transcripts show no effort value. The only effort-related field is the boolean `per_turn_effort_active` on the init event, present in both runs. The slash run also contained a `thinking` content block and `thinking_tokens` events that the self-invoked run lacked, but one rep cannot attribute that to `effort`. Whether `effort` applies is not verifiable from the transcript.

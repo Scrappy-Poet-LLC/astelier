@@ -11,8 +11,10 @@ JARGON = [
     "git", "commit", "repo", "npm", "node_modules", "localhost", "terminal",
     "JSON", "stack trace", "dependency", "CLI", "API",
 ]
+# Simple plurals count, plus the long forms "repository", "dependencies" and "dependency".
+_FORMS = [re.escape(w) + "(?:e?s)?" for w in JARGON] + ["repositor(?:y|ies)", "dependenc(?:y|ies)"]
 _JARGON_RE = re.compile(
-    r"(?<![A-Za-z0-9_])(?:" + "|".join(re.escape(w) for w in JARGON) + r")(?![A-Za-z0-9_])",
+    r"(?<![A-Za-z0-9_])(?:" + "|".join(_FORMS) + r")(?![A-Za-z0-9_])",
     re.IGNORECASE,
 )
 _PATH_RE = re.compile(r"(~|/Users|/private|\./)[\w./-]+")

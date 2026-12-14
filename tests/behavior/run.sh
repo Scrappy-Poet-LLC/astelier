@@ -26,7 +26,7 @@ while [ $# -gt 0 ]; do
   shift
 done
 [ -n "$scenario" ] && [ -f "$scenario/prompt.txt" ] || { echo "usage: $0 <scenario-dir with prompt.txt> [--control] [--reps N]" >&2; exit 2; }
-case "$reps" in ''|*[!0-9]*) echo "--reps must be a positive integer" >&2; exit 2 ;; esac
+case "$reps" in ''|*[!0-9]*|0) echo "--reps must be a positive integer" >&2; exit 2 ;; esac
 
 name="$(basename "$scenario")"
 prompt="$(cat "$scenario/prompt.txt")"
