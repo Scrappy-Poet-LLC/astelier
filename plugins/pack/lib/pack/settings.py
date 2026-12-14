@@ -4,10 +4,10 @@ import json
 import os
 import tempfile
 
-from . import backup, paths
+from . import NAME, backup, paths
 
-MARKETPLACE_NAME = "pack-marketplace"
-PLUGIN_KEY = "pack@pack-marketplace"
+MARKETPLACE_NAME = f"{NAME}-marketplace"
+PLUGIN_KEY = f"{NAME}@{MARKETPLACE_NAME}"
 
 PACK_DENY = [
     "Bash(sudo *)",
@@ -19,6 +19,21 @@ PACK_DENY = [
     "Bash(sh)",
     "Bash(bash)",
     "Bash(zsh)",
+    "Bash(sh *)",
+    "Bash(bash *)",
+    "Bash(zsh *)",
+    "Bash(/bin/sh *)",
+    "Bash(/bin/bash *)",
+    "Bash(/bin/zsh *)",
+    "Bash(/bin/rm *)",
+    "Bash(/usr/bin/sudo *)",
+    "Bash(env sudo *)",
+    "Bash(env rm *)",
+    "Bash(xargs rm *)",
+    "Bash(xargs sudo *)",
+    "Bash(find * -delete*)",
+    "Bash(find * -exec rm *)",
+    "Bash(git -C * push*)",
     "Read(~/Library/Keychains/**)",
     "Read(~/Library/Safari/**)",
     "Read(~/Library/Application Support/Google/Chrome/**)",
@@ -31,7 +46,7 @@ PACK_ASK = [
     "Bash(pip install *)",
     "Bash(pip3 install *)",
     "Bash(trash *)",
-    "Bash(pack-trash *)",
+    f"Bash({NAME}-trash *)",
     "Bash(osascript *)",
 ]
 
@@ -64,7 +79,9 @@ def _rule_prefix(rule: str) -> str:
 
 
 def _denied_prefixes() -> list[str]:
-    return [_rule_prefix(r) for r in PACK_DENY if r.startswith("Bash(")]
+    # Rules with a wildcard in the middle can't be matched as a prefix; skip them.
+    prefixes = [_rule_prefix(r) for r in PACK_DENY if r.startswith("Bash(")]
+    return [p for p in prefixes if "*" not in p]
 
 
 def _covered(rule: str, prefix: str) -> bool:
@@ -119,7 +136,7 @@ def merge(existing: dict, marketplace_repo: str) -> dict:
 
 def _load(path) -> dict:
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError) as exc:  # ValueError covers bad JSON and bad UTF-8
         raise UnreadableSettings from exc
     if not isinstance(data, dict):
@@ -134,8 +151,13 @@ def write_user_settings(marketplace_repo: str, stamp: str) -> None:
     parsed; the file is left exactly as it was.
     """
     path = paths.user_settings()
-    backup.backup(path, stamp)
+    try:
+        backup.backup(path, stamp)
+    except OSError as exc:
+        raise UnreadableSettings from exc
     existing = _load(path) if path.exists() else {}
+    # Write through a symlink so the link itself is preserved.
+    path = path.resolve()
     merged = merge(existing, marketplace_repo)
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".settings-", suffix=".tmp")

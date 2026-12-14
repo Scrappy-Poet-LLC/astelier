@@ -12,6 +12,23 @@ SCRIPT = Path(__file__).resolve().parents[2] / "plugins" / "pack" / "bin" / "pac
 REPO = "Scrappy-Poet-LLC/claude-starter-pack"
 
 
+EXPECTED_DENY = [
+    "Bash(sudo *)", "Bash(rm *)", "Bash(git push *)", "Bash(security find-*)",
+    "Bash(security dump-*)", "Bash(security export *)", "Bash(sh)", "Bash(bash)", "Bash(zsh)",
+    "Bash(sh *)", "Bash(bash *)", "Bash(zsh *)", "Bash(/bin/sh *)", "Bash(/bin/bash *)",
+    "Bash(/bin/zsh *)", "Bash(/bin/rm *)", "Bash(/usr/bin/sudo *)", "Bash(env sudo *)",
+    "Bash(env rm *)", "Bash(xargs rm *)", "Bash(xargs sudo *)", "Bash(find * -delete*)",
+    "Bash(find * -exec rm *)", "Bash(git -C * push*)",
+    "Read(~/Library/Keychains/**)", "Read(~/Library/Safari/**)",
+    "Read(~/Library/Application Support/Google/Chrome/**)",
+    "Read(~/Library/Application Support/Firefox/**)",
+]
+EXPECTED_ASK = [
+    "Bash(brew *)", "Bash(npm install -g *)", "Bash(npm i -g *)", "Bash(pip install *)",
+    "Bash(pip3 install *)", "Bash(trash *)", "Bash(pack-trash *)", "Bash(osascript *)",
+]
+
+
 class SettingsTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -36,9 +53,6 @@ class SettingsTest(unittest.TestCase):
             [sys.executable, "-I", str(SCRIPT), "settings", "--marketplace", REPO],
             env=env, capture_output=True, text=True)
 
-    def expected_pack(self):
-        return settings.merge({}, REPO)
-
     def test_empty_home_gets_pack_settings(self):
         r = self.run_cli()
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -47,11 +61,11 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(got["fallbackModel"], ["sonnet"])
         self.assertTrue(got["autoContinueAtUsageLimit"])
         self.assertEqual(got["permissions"]["defaultMode"], "auto")
-        self.assertEqual(got["permissions"]["deny"], settings.PACK_DENY)
-        self.assertEqual(got["permissions"]["ask"], settings.PACK_ASK)
-        self.assertEqual(got["extraKnownMarketplaces"]["pack-marketplace"],
+        self.assertEqual(got["permissions"]["deny"], EXPECTED_DENY)
+        self.assertEqual(got["permissions"]["ask"], EXPECTED_ASK)
+        self.assertEqual(got["extraKnownMarketplaces"][settings.MARKETPLACE_NAME],
                          {"source": {"source": "github", "repo": REPO}, "autoUpdate": True})
-        self.assertEqual(got["enabledPlugins"], {"pack@pack-marketplace": True})
+        self.assertEqual(got["enabledPlugins"], {settings.PLUGIN_KEY: True})
         self.assertEqual(set(got), {"model", "fallbackModel", "autoContinueAtUsageLimit",
                                     "permissions", "extraKnownMarketplaces", "enabledPlugins"})
 
@@ -65,7 +79,7 @@ class SettingsTest(unittest.TestCase):
 
     def test_pack_wins_on_essentials(self):
         self.write({"model": "haiku", "permissions": {"defaultMode": "bypassPermissions"}})
-        self.run_cli()
+        self.assertEqual(self.run_cli().returncode, 0)
         got = self.read()
         self.assertEqual(got["model"], "opus")
         self.assertEqual(got["permissions"]["defaultMode"], "auto")
@@ -73,10 +87,10 @@ class SettingsTest(unittest.TestCase):
     def test_denies_unioned_and_allows_pruned(self):
         self.write({"permissions": {"deny": ["Bash(curl *)"],
                                     "allow": ["Bash(sudo:*)", "Bash(rm -rf *)", "Bash(ls *)"]}})
-        self.run_cli()
+        self.assertEqual(self.run_cli().returncode, 0)
         perms = self.read()["permissions"]
         self.assertIn("Bash(curl *)", perms["deny"])
-        for rule in settings.PACK_DENY:
+        for rule in EXPECTED_DENY:
             self.assertEqual(perms["deny"].count(rule), 1)
         self.assertEqual(perms["allow"], ["Bash(ls *)"])
 
@@ -87,12 +101,15 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(settings.prune_allows(allow),
                          ["Bash(git status *)", "Bash(shellcheck *)", "Bash(rmdir x)",
                           "Bash(security list-keychains)", "Read(~/notes/**)"])
+        self.assertEqual(settings.prune_allows(["Bash(bash build.sh)", "Bash(bashcompinit)",
+                                                "Bash(env sudo ls)", "Bash(/bin/rm x)"]),
+                         ["Bash(bashcompinit)"])
 
     def test_idempotent(self):
         self.write({"theme": "dark", "permissions": {"allow": ["Bash(sudo *)"]}})
-        self.run_cli("20260101-000000")
+        self.assertEqual(self.run_cli("20260101-000000").returncode, 0)
         first = self.file.read_bytes()
-        self.run_cli("20260101-000001")
+        self.assertEqual(self.run_cli("20260101-000001").returncode, 0)
         self.assertEqual(self.file.read_bytes(), first)
         second_backup = self.home / ".claude/pack/backups/20260101-000001/.claude/settings.json"
         self.assertEqual(second_backup.read_bytes(), first)
@@ -131,6 +148,35 @@ class SettingsTest(unittest.TestCase):
         self.write("[1, 2]", raw=True)
         self.assertEqual(self.run_cli().returncode, 2)
         self.assertEqual(self.file.read_text(), "[1, 2]")
+
+    def test_symlinked_settings_keeps_link_and_updates_target(self):
+        target = self.home / "dotfiles" / "settings.json"
+        target.parent.mkdir()
+        target.write_text('{"theme": "dark"}')
+        self.file.parent.mkdir(parents=True)
+        self.file.symlink_to(target)
+        self.assertEqual(self.run_cli().returncode, 0)
+        self.assertTrue(self.file.is_symlink())
+        self.assertEqual(json.loads(target.read_text())["model"], "opus")
+        self.assertEqual(json.loads(target.read_text())["theme"], "dark")
+
+    @unittest.skipIf(os.geteuid() == 0, "root ignores file modes")
+    def test_permission_denied_is_plain_failure(self):
+        self.write({"theme": "dark"})
+        self.file.chmod(0)
+        self.addCleanup(lambda: self.file.chmod(0o600))
+        r = self.run_cli()
+        self.assertEqual(r.returncode, 2)
+        self.assertNotIn("Traceback", r.stdout + r.stderr)
+        self.assertNotIn(str(self.home), r.stdout + r.stderr)
+        self.file.chmod(0o600)
+        self.assertEqual(self.read(), {"theme": "dark"})
+
+    def test_bom_file_accepted(self):
+        self.file.parent.mkdir(parents=True)
+        self.file.write_bytes(b'\xef\xbb\xbf{"theme": "dark"}')
+        self.assertEqual(self.run_cli().returncode, 0)
+        self.assertEqual(self.read()["theme"], "dark")
 
     def test_paths_prefer_pack_home_then_home(self):
         self.assertEqual(paths.home(), self.home)

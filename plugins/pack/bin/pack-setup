@@ -27,6 +27,9 @@ def main(argv=None) -> int:
         except settings.UnreadableSettings:
             print("Your existing Claude settings couldn't be read, so nothing was changed.")
             return 2
+        except OSError:
+            print("Your Claude settings couldn't be saved, so nothing was changed.")
+            return 1
         print("Your Claude settings are up to date.")
     return 0
 
