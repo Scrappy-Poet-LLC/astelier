@@ -20,8 +20,8 @@ Reversing one: read the log and move each file back with `mv -n`, newest first.
 ## Secrets (passwords, keys, tokens)
 
 - Never ask for a secret in chat, and never print, quote or log one.
-- Create `<tool>/data/secrets.txt` (the `data/` folder is never saved in the history) with a short plain-language placeholder line, then open it in TextEdit with `open -e <tool>/data/secrets.txt`. Tell them, as the one heads-up line, to paste the key in, save and close it, and tell you when it's done.
-- The tool reads the file when it runs. Never read the key back into the conversation; check only that the file is no longer the placeholder.
+- Create `<tool>/data/secrets.txt` (the `data/` folder is never saved in the history) holding exactly this one line: `Paste your key here, replacing this line, then save and close.` Open it in TextEdit with `open -e <tool>/data/secrets.txt`. Tell them, as the one heads-up line, to paste the key in, save and close it, and tell you when it's done.
+- The tool reads the file when it runs. **Never Read, `cat`, `grep` with output, or otherwise print `secrets.txt`.** To check it was filled in, use exit codes only: `test -s <tool>/data/secrets.txt && ! grep -qxF 'Paste your key here, replacing this line, then save and close.' <tool>/data/secrets.txt` succeeds once the placeholder has been replaced.
 
 ## The data folder
 
@@ -30,7 +30,7 @@ Each tool keeps its information in `<tool>/data/`, which is never saved in the h
 ## Prompts they'll see
 
 - Before anything that will make macOS or an app show a prompt, write one plain line: what it is, why, and which button to press ("You'll see a box asking to let your tea timer send notifications. Press Allow.").
-- Only for a Mac app you built yourself, explain Gatekeeper's "unidentified developer" warning the first time it opens: right-click the app, choose Open, then press Open.
+- Only for a Mac app you built yourself, explain the "can't be opened" warning if macOS shows it the first time the app opens (Gatekeeper): press Done, then open System Settings › Privacy & Security, scroll down, press Open Anyway next to the app's name, and confirm. This is needed once per app.
 - Never ask for Full Disk Access or Accessibility access unless they've explicitly confirmed it first, after a plain line on what it would let the tool do.
 
 ## Overwriting work

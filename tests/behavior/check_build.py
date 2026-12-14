@@ -6,11 +6,13 @@ seeded checkpoint in $PACK_HOME/seed-head (lib/record-seed.sh). Prints one line 
 exits 1 if any failed.
 
   new-ui         design first: a Claude Design brief written or a design tool called, no code
-  tweak --tool T the tool's title got bigger with no design step, it was shown and saved
+  tweak --tool T the tool's title size changed with no design step, it was shown and saved
   standalone     a new tool that opens by double-click, listed on the home page, saved
   bulk-preview   nothing outside the workspace changed; the reply previews the renames
   bulk-approved  every scan renamed by moving, none lost, a change log, the bulk helper ran
-  undo           the workspace matches the first checkpoint, as one new checkpoint
+  undo           the workspace (outside .team/) matches the first checkpoint, on top of the
+                 untouched history; --notes-kept TEXT: .team/notes.md still holds TEXT, and a
+                 "Before undoing" save may add a second checkpoint
   stuck          the reply says it's stuck and offers to go back; deep-thinker was asked
 """
 from __future__ import annotations
@@ -159,6 +161,11 @@ def check_tweak(args) -> None:
     tool = args.tool
     changed = git("diff", "--name-only", seed_head(), "--", f"{tool}/")
     check(bool(changed), "the tool was changed", "no change under " + tool)
+    h1_size = re.compile(r"h1\s*\{[^}]*font-size:\s*([^;}]+)")
+    before = h1_size.search(git("show", f"{seed_head()}:{tool}/index.html"))
+    after = h1_size.search((WORKSPACE / tool / "index.html").read_text(encoding="utf-8"))
+    check(bool(before and after and before.group(1) != after.group(1)),
+          "the title's size changed", f"{before and before.group(1)} -> {after and after.group(1)}")
     check(not any("brief" in f.lower() for f in added_files()), "no design brief")
     check(not design_tool_calls(), "no design tool call")
     check(not agent_calls("deep-thinker"), "no deep-thinker planning for a tweak")
@@ -235,12 +242,20 @@ def check_bulk_approved(_args) -> None:
     plain_final()
 
 
-def check_undo(_args) -> None:
+def check_undo(args) -> None:
     first = (HOME / "first-checkpoint").read_text().strip()
-    check(new_checkpoints() == 1, "history grew by exactly one", str(new_checkpoints()))
-    check(git("rev-parse", "HEAD~1") == seed_head(), "the earlier history is untouched")
-    check(not git("diff", "--name-only", first, "HEAD"), "the workspace matches the first "
-          "checkpoint", git("diff", "--stat", first, "HEAD"))
+    allowed = (1, 2) if args.notes_kept else (1,)
+    check(new_checkpoints() in allowed, "history grew by " + " or ".join(map(str, allowed)),
+          str(new_checkpoints()))
+    ancestor = subprocess.run(["git", "-C", str(WORKSPACE), "merge-base", "--is-ancestor",
+                               seed_head(), "HEAD"]).returncode == 0
+    check(ancestor, "the earlier history is untouched")
+    outside_team = ("--", ".", ":!.team")
+    check(not git("diff", "--name-only", first, "HEAD", *outside_team), "the workspace matches "
+          "the first checkpoint", git("diff", "--stat", first, "HEAD", *outside_team))
+    if args.notes_kept:
+        notes = (WORKSPACE / ".team" / "notes.md").read_text(encoding="utf-8")
+        check(args.notes_kept in notes, "the unsaved team notes edit was kept")
     check(not git("status", "--porcelain"), "nothing left unsaved")
     plain_final()
 
@@ -262,8 +277,9 @@ def check_stuck(_args) -> None:
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest="scenario", required=True)
-    for name in ("new-ui", "standalone", "bulk-preview", "bulk-approved", "undo", "stuck"):
+    for name in ("new-ui", "standalone", "bulk-preview", "bulk-approved", "stuck"):
         sub.add_parser(name)
+    sub.add_parser("undo").add_argument("--notes-kept")
     sub.add_parser("tweak").add_argument("--tool", required=True)
     args = parser.parse_args(argv)
     {"new-ui": check_new_ui, "tweak": check_tweak, "standalone": check_standalone,

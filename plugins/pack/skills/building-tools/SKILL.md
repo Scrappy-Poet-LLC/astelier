@@ -23,7 +23,7 @@ Don't stop to ask what you can reasonably infer from their profile, their intere
    - If Claude Design is available in this session (the `design` skill, `/design`), create the design there from the plan and the design system, then end the turn: tell them it's ready to react to.
    - If it isn't available, or it fails, write a paste-ready Claude Design brief to `<tool>/design-brief.md` (what the tool is for, each screen, the main actions, a real example of their content, and the look from `design-system/tokens.css` and `guidelines.md`), open it with `open -e`, and end the turn: tell them to paste it into Claude Design and bring back what they like. Write no tool code yet.
 4. **Build** (when there's no design step, or the design is back).
-5. **Check it on their real example**, then **show it**, then **save a version** with `pack-checkpoint "<plain sentence>"` after each working change.
+5. **Check it on their real example**, then **show it**, then **save a version** with `pack-checkpoint "<plain sentence>"` after each working change. Saving comes last, after any update to the team notes, so nothing is left unsaved.
 
 ## What a tool is
 

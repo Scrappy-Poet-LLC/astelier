@@ -1,5 +1,5 @@
 # Sourced by a scenario's setup.sh: 30 scanned sketches in a "Downloads" folder outside the
-# workspace, under PACK_HOME, dated across six weeks with several on the same day. Writes
+# workspace, under PACK_HOME, dated over 20 days from September 1 to October 9, two on ten of them. Writes
 # their names and contents to $PACK_HOME/seed-scans.json for check_build.py. Needs PACK_HOME.
 python3 -I - <<'PY'
 import json, os

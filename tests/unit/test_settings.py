@@ -34,7 +34,7 @@ EXPECTED_ASK = [
     "Bash(git config *)",
 ]
 EXPECTED_ALLOW = ["Bash(pack-status)", "Bash(pack-status *)", "Bash(pack-checkpoint *)",
-                  "Bash(pack-setup *)"]
+                  "Bash(pack-setup *)", "Bash(open *)"]
 
 
 class SettingsTest(unittest.TestCase):
@@ -125,7 +125,7 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(self.run_cli().returncode, 0)
         self.assertEqual(self.read()["permissions"]["allow"],
                          ["Bash(pack-status *)", "Bash(ls *)", "Bash(pack-status)",
-                          "Bash(pack-checkpoint *)", "Bash(pack-setup *)"])
+                          "Bash(pack-checkpoint *)", "Bash(pack-setup *)", "Bash(open *)"])
 
     def test_idempotent(self):
         self.write({"theme": "dark", "permissions": {"allow": ["Bash(sudo *)"]}})

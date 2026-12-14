@@ -1,12 +1,12 @@
 ---
 name: getting-unstuck
-description: Use when two attempts at the same problem have failed, or the friend says something is still broken, still wrong or still not working after you tried to fix it.
+description: Use when two attempts at the same problem have failed, such as the friend saying it's still broken after your second fix. Not after a single failed attempt.
 effort: high
 ---
 
 # Getting unstuck
 
-Two failed attempts at the same problem means you're stuck. A third guess in the same direction won't work.
+Two failed attempts at the same problem means you're stuck. A third guess in the same direction won't work. After only one failed attempt this skill doesn't apply yet: just try the next fix.
 
 1. **Say so plainly**: the final message opens with one line saying you were stuck, with no blame and no error text: "I was stuck: I tried two fixes and it still wouldn't show your sketches."
 2. **Offer to go back to the last working version**, naming it in plain words ("the version from this morning, before the list moved to its own file"). Find it in the saved versions (see the undo skill); don't restore it unless they say so.
