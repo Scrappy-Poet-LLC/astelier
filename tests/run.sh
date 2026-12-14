@@ -2,7 +2,10 @@
 # Runs all unit tests, then validates the marketplace and plugin. Exit 0 = green.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-python3 -I -m unittest discover -s tests/unit -t .
+# The friend's Mac runs the scripts with Apple's python3 (3.9), so test under it.
+PY=/usr/bin/python3
+[ -x "$PY" ] || PY=python3
+"$PY" -I -m unittest discover -s tests/unit -t .
 
 # `claude plugin validate --strict` fails on the "No version specified" warning,
 # but the pack deliberately has no version so installs track commits. Every other

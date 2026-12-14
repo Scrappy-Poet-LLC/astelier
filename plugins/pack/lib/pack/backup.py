@@ -1,4 +1,7 @@
 """Copy a personal file aside before any script changes it."""
+
+from __future__ import annotations
+
 import shutil
 from pathlib import Path
 

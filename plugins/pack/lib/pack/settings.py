@@ -1,4 +1,7 @@
 """Merge the pack's essential settings into the user's Claude settings."""
+
+from __future__ import annotations
+
 import copy
 import json
 import os

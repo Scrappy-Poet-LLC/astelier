@@ -1,4 +1,7 @@
 """The friend's personal choices: ~/.claude/<pack>/profile.md and its import in ~/.claude/CLAUDE.md."""
+
+from __future__ import annotations
+
 import json
 import os
 import re

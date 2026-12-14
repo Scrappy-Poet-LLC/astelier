@@ -1,5 +1,8 @@
 #!/usr/bin/env -S python3 -I
 """Setup helper for the pack. Subcommands are added as the pack grows."""
+
+from __future__ import annotations
+
 import argparse
 import os
 import subprocess
@@ -51,7 +54,7 @@ def main(argv=None) -> int:
 def _workspace(args) -> int:
     p = profile.read()
     try:
-        workspace.init(Path(args.root).expanduser(), (p.name if p else "") or "Me")
+        workspace.init(Path(args.root).expanduser().absolute(), (p.name if p else "") or "Me")
     except (OSError, subprocess.CalledProcessError):
         print("Your workspace couldn't be set up.")
         return 1

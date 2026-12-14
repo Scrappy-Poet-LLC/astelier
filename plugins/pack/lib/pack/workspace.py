@@ -1,4 +1,7 @@
 """The friend's workspace: a folder with a hidden change history, checkpoints and a safe trash."""
+
+from __future__ import annotations
+
 import html
 import shutil
 import subprocess
@@ -32,11 +35,16 @@ def _write_if_missing(dest: Path, template: str, friend_name: str) -> bool:
     return True
 
 
+def _has_commits(root: Path) -> bool:
+    return subprocess.run(["git", "-C", str(root), "rev-parse", "--verify", "-q", "HEAD"],
+                          capture_output=True).returncode == 0
+
+
 def init(root: Path, friend_name: str) -> None:
     """Create the workspace layout and its first checkpoint; safe to run again.
 
     Existing files are never touched, and a checkpoint is made only when
-    something was added.
+    something was added or no checkpoint exists yet (an interrupted run).
     """
     root = Path(root)
     root.mkdir(parents=True, exist_ok=True)
@@ -59,7 +67,7 @@ def init(root: Path, friend_name: str) -> None:
         research.mkdir(parents=True)
         (research / ".gitkeep").touch()
         added.append(True)
-    if any(added):
+    if any(added) or not _has_commits(root):
         checkpoint(root, FIRST_CHECKPOINT)
 
 

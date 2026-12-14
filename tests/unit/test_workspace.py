@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import os
 import subprocess
 import sys
@@ -91,6 +93,13 @@ class WorkspaceTest(unittest.TestCase):
         tracked = self.git("ls-files").splitlines()
         self.assertIn("Lamp Finder/index.html", tracked)
         self.assertFalse(any("x.csv" in t for t in tracked))
+
+    def test_init_resumes_interrupted_run_without_checkpoint(self):
+        workspace.init(self.root, "Ana")
+        self.git("update-ref", "-d", "HEAD")
+        self.git("reset", "-q")
+        workspace.init(self.root, "Ana")
+        self.assertEqual(self.log(), ["Set up your workspace"])
 
     def test_checkpoint_noop_returns_false(self):
         workspace.init(self.root, "Ana")

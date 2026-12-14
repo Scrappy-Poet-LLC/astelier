@@ -1,4 +1,7 @@
 """Locations the pack reads and writes. Tests point PACK_HOME at a temp home."""
+
+from __future__ import annotations
+
 import os
 from pathlib import Path
 
