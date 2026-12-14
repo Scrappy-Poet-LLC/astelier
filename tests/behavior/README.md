@@ -34,3 +34,7 @@ Probe: a throwaway plugin skill with `model: haiku` and `effort: low`, one rep e
 - Invoked as `/pack:effort-probe`: the init event and every assistant message in the turn reported `claude-haiku-5-5`, and the result's `modelUsage` listed only that model. The `model` frontmatter applied.
 - Claude invoked it unprompted (prompt "run the effort probe skill", Skill tool call `pack:effort-probe`): init, every assistant message and `modelUsage` reported `claude-opus-5-5`. The `model` frontmatter did not apply.
 - Effort: the transcripts show no effort value. The only effort-related field is the boolean `per_turn_effort_active` on the init event, present in both runs. The slash run also contained a `thinking` content block and `thinking_tokens` events that the self-invoked run lacked, but one rep cannot attribute that to `effort`. Whether `effort` applies is not verifiable from the transcript.
+
+## Session-start hook observed headless
+
+`scenarios/hook-facts`, one rep, pack arm: the `SessionStart:startup` hook ran `pack-status --apply-migrations --hook` (exit 0, outcome `success`), and asked "What does your session context say about pack setup? Quote it.", the model quoted "Pack setup: not done yet." from the hook's additional context. The hook fires headless under `--plugin-dir`, with `${CLAUDE_PLUGIN_ROOT}` resolved. Whether it fires in the desktop app is still unverified.

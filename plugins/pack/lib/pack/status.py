@@ -1,0 +1,69 @@
+"""Plain-language facts about the friend's setup, printed at session start."""
+
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+
+from . import migrations, paths, state
+
+# Folders macOS may sync to iCloud, relative to home.
+SYNCED = (("Desktop",), ("Documents",), ("Library", "Mobile Documents"))
+
+
+def _under(path: Path, parent: Path) -> bool:
+    return path == parent or parent in path.parents
+
+
+def facts(cwd: Path) -> dict:
+    s = state.read()
+    done = [step for step in state.STEPS if step in s["steps_done"]]
+    ws = Path(s["workspace"]).expanduser().resolve() if s["workspace"] else None
+    home = paths.home().resolve()
+    return {
+        "onboarded": len(done) == len(state.STEPS),
+        "partial": 0 < len(done) < len(state.STEPS),
+        "steps_done": done,
+        "workspace": ws,
+        "in_workspace": bool(ws) and _under(Path(cwd).resolve(), ws),
+        "icloud_risk": bool(ws) and any(_under(ws, home.joinpath(*p)) for p in SYNCED),
+        "migrations_applied": [],
+        "version": s["setup_version"],
+    }
+
+
+def lines(f: dict) -> list[str]:
+    out = []
+    if f["onboarded"]:
+        out.append(f"Pack setup: done. Workspace: {f['workspace'].name}.")
+    elif f["partial"]:
+        todo = [step for step in state.STEPS if step not in f["steps_done"]]
+        out.append(f"Pack setup: partly done ({', '.join(f['steps_done'])} saved; "
+                   f"{' and '.join(todo)} still to do).")
+    else:
+        out.append("Pack setup: not done yet.")
+    if f["onboarded"] and not f["in_workspace"]:
+        out.append("Pack setup: this session is not in the workspace folder.")
+    if f["icloud_risk"]:
+        out.append("Pack setup: the workspace folder may be synced by iCloud.")
+    if f["migrations_applied"]:
+        out.append("Pack setup: applied updates " + ", ".join(str(v) for v in f["migrations_applied"]) + ".")
+    return out
+
+
+def hook_json(text: str) -> str:
+    return json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart",
+                                              "additionalContext": text}})
+
+
+def run(apply_migrations: bool, hook: bool) -> str:
+    cwd = Path(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()) if hook else Path.cwd()
+    applied: list[int] = []
+    # A home that never started setup has nothing to update.
+    if apply_migrations and state.read()["steps_done"]:
+        applied = migrations.apply_pending()
+    f = facts(cwd)
+    f["migrations_applied"] = applied
+    text = "\n".join(lines(f))
+    return hook_json(text) if hook else text

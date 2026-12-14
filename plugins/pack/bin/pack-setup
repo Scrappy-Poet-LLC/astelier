@@ -12,11 +12,20 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "lib"))
 
-from pack import profile, settings, workspace  # noqa: E402
+from pack import migrations, profile, settings, state, workspace  # noqa: E402
 
 
 def _stamp() -> str:
     return os.environ.get("PACK_STAMP") or datetime.now().strftime("%Y%m%d-%H%M%S")
+
+
+def _record(step: str, workspace_path: str | None = None) -> bool:
+    try:
+        state.record_step(step, migrations.CURRENT, workspace_path)
+    except OSError:
+        print("Your setup progress couldn't be saved.")
+        return False
+    return True
 
 
 def main(argv=None) -> int:
@@ -43,6 +52,8 @@ def main(argv=None) -> int:
         except OSError:
             print("Your Claude settings couldn't be saved, so nothing was changed.")
             return 1
+        if not _record("settings"):
+            return 1
         print("Your Claude settings are up to date.")
     if args.command == "profile":
         return _profile(args)
@@ -57,6 +68,8 @@ def _workspace(args) -> int:
         workspace.init(Path(args.root).expanduser().absolute(), (p.name if p else "") or "Me")
     except (OSError, subprocess.CalledProcessError):
         print("Your workspace couldn't be set up.")
+        return 1
+    if not _record("workspace", str(Path(args.root).expanduser().absolute())):
         return 1
     print("Your workspace is ready.")
     return 0
@@ -80,6 +93,8 @@ def _profile(args) -> int:
         return 2
     except OSError:
         print("Your profile couldn't be saved, so nothing was changed.")
+        return 1
+    if not _record("profile"):
         return 1
     print("Your profile is saved.")
     return 0
