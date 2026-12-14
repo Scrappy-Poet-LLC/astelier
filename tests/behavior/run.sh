@@ -45,12 +45,12 @@ for n in $(seq 1 "$reps"); do
   [ "$arm" = "pack" ] && args+=(--plugin-dir "$plugin_dir")
   status=0
   (
-    cd "$workspace"
+    cd "$workspace" || exit $?
     unset CLAUDECODE CLAUDE_CODE_ENTRYPOINT CLAUDE_CODE_SESSION_ID
     export PACK_HOME="$pack_home" PACK_PLUGIN_DIR="$plugin_dir"
     export GIT_CONFIG_GLOBAL="$pack_home/.gitconfig" GIT_CONFIG_NOSYSTEM=1
     touch "$GIT_CONFIG_GLOBAL"
-    if [ -f "$scenario/setup.sh" ]; then bash "$scenario/setup.sh" > /dev/null; fi
+    if [ -f "$scenario/setup.sh" ]; then bash "$scenario/setup.sh" > /dev/null || exit $?; fi
     claude "${args[@]}" ${extra[@]+"${extra[@]}"} < /dev/null > "$out_dir/$arm-$n.jsonl"
   ) || status=$?
   rm -rf "$workspace" "$pack_home"
