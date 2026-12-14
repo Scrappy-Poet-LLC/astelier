@@ -1,0 +1,124 @@
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+from pack import NAME, paths, profile
+
+SCRIPT = Path(__file__).resolve().parents[2] / "plugins" / "pack" / "bin" / "pack-setup"
+BLOCK = f"<!-- {NAME}:start -->\n@~/.claude/{NAME}/profile.md\n<!-- {NAME}:end -->\n"
+
+
+class ProfileTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.home = Path(self.tmp.name)
+        self.addCleanup(self.tmp.cleanup)
+        saved = os.environ.get("PACK_HOME")
+        os.environ["PACK_HOME"] = str(self.home)
+        self.addCleanup(lambda: os.environ.pop("PACK_HOME") if saved is None
+                        else os.environ.__setitem__("PACK_HOME", saved))
+        self.claude_md = self.home / ".claude" / "CLAUDE.md"
+
+    def cli(self, *args):
+        env = dict(os.environ, PACK_HOME=str(self.home), PACK_STAMP="20260101-000000")
+        return subprocess.run([sys.executable, "-I", str(SCRIPT), "profile", *args],
+                              capture_output=True, text=True, env=env)
+
+    def sample(self, **kw):
+        base = dict(name="Ana", tone="casual", explain="a-little",
+                    interests=["furniture", "lighting"], workspace="Ana's Tools")
+        base.update(kw)
+        return profile.Profile(**base)
+
+    def test_block_added_once(self):
+        self.claude_md.parent.mkdir(parents=True)
+        self.claude_md.write_text("# My notes\n\nKeep it short.\n")
+        profile.write(self.sample(), "s1")
+        profile.write(self.sample(name="Ben"), "s2")
+        text = self.claude_md.read_text()
+        self.assertTrue(text.startswith("# My notes\n\nKeep it short.\n"))
+        self.assertEqual(text.count(f"<!-- {NAME}:start -->"), 1)
+        self.assertEqual(text.count(f"<!-- {NAME}:end -->"), 1)
+        self.assertIn(BLOCK, text)
+
+    def test_creates_claude_md_with_only_block(self):
+        profile.write(self.sample(), "s1")
+        self.assertEqual(self.claude_md.read_text(), BLOCK)
+
+    def test_profile_md_prose(self):
+        profile.write(self.sample(), "s1")
+        text = (paths.pack_dir() / "profile.md").read_text()
+        self.assertIn("You're working with Ana.", text)
+        self.assertIn("Tone: casual.", text)
+        self.assertIn("furniture, lighting", text)
+
+    def test_omitted_flags_keep_previous(self):
+        self.assertEqual(self.cli("--name", "Ana", "--tone", "casual").returncode, 0)
+        self.assertEqual(self.cli("--interest", "furniture", "--interest", "lighting").returncode, 0)
+        p = profile.read()
+        self.assertEqual((p.name, p.tone), ("Ana", "casual"))
+        self.assertEqual(p.interests, ["furniture", "lighting"])
+        self.assertEqual(self.cli("--explain", "teach-me").returncode, 0)
+        p = profile.read()
+        self.assertEqual((p.name, p.explain, p.interests), ("Ana", "teach-me", ["furniture", "lighting"]))
+
+    def test_backup_before_claude_md_change(self):
+        self.claude_md.parent.mkdir(parents=True)
+        self.claude_md.write_text("original\n")
+        profile.write(self.sample(), "s1")
+        saved = paths.pack_dir() / "backups" / "s1" / ".claude" / "CLAUDE.md"
+        self.assertEqual(saved.read_text(), "original\n")
+
+    def test_backup_of_previous_profile(self):
+        profile.write(self.sample(), "s1")
+        profile.write(self.sample(name="Ben"), "s2")
+        saved = paths.pack_dir() / "backups" / "s2" / ".claude" / NAME / "profile.md"
+        self.assertIn("Ana", saved.read_text())
+
+    def test_read_roundtrip(self):
+        p = self.sample(name='Zoë "Z" <-->', tone="warm\nand brief", interests=["a, b", "--> c"],
+                        workspace="Café")
+        profile.write(p, "s1")
+        got = profile.read()
+        self.assertEqual(got, profile.Profile("Zoë \"Z\" <-->", "warm\nand brief", "a-little",
+                                              ["a, b", "--> c"], "Café"))
+
+    def test_read_missing_is_none(self):
+        self.assertIsNone(profile.read())
+
+    def test_rejects_bad_explain(self):
+        r = self.cli("--explain", "loads")
+        self.assertEqual(r.returncode, 2)
+        self.assertNotIn("Traceback", r.stderr)
+        self.assertIn("just-do-it", r.stdout)
+        self.assertFalse((paths.pack_dir() / "profile.md").exists())
+
+    def test_unreadable_claude_md_exits_2_unchanged(self):
+        self.claude_md.parent.mkdir(parents=True)
+        self.claude_md.write_bytes(b"\xff\xfe\x00bad")
+        r = self.cli("--name", "Ana")
+        self.assertEqual(r.returncode, 2)
+        self.assertNotIn(str(self.home), r.stdout + r.stderr)
+        self.assertEqual(self.claude_md.read_bytes(), b"\xff\xfe\x00bad")
+
+    def test_symlinked_claude_md_survives(self):
+        real = self.home / "dotfiles" / "CLAUDE.md"
+        real.parent.mkdir(parents=True)
+        real.write_text("mine\n")
+        self.claude_md.parent.mkdir(parents=True)
+        self.claude_md.symlink_to(real)
+        profile.write(self.sample(), "s1")
+        self.assertTrue(self.claude_md.is_symlink())
+        self.assertIn(BLOCK, real.read_text())
+
+    def test_cli_success_message_has_no_path(self):
+        r = self.cli("--name", "Ana")
+        self.assertEqual(r.returncode, 0)
+        self.assertNotIn("/", r.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

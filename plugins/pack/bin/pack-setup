@@ -7,7 +7,7 @@ from datetime import datetime
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "lib"))
 
-from pack import settings  # noqa: E402
+from pack import profile, settings  # noqa: E402
 
 
 def _stamp() -> str:
@@ -19,6 +19,12 @@ def main(argv=None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     s = sub.add_parser("settings", help="merge the pack's essentials into your Claude settings")
     s.add_argument("--marketplace", required=True, metavar="OWNER/REPO")
+    pr = sub.add_parser("profile", help="save your name, tone and interests")
+    pr.add_argument("--name")
+    pr.add_argument("--tone")
+    pr.add_argument("--explain")
+    pr.add_argument("--interest", action="append", dest="interests")
+    pr.add_argument("--workspace")
     args = parser.parse_args(argv)
 
     if args.command == "settings":
@@ -31,6 +37,31 @@ def main(argv=None) -> int:
             print("Your Claude settings couldn't be saved, so nothing was changed.")
             return 1
         print("Your Claude settings are up to date.")
+    if args.command == "profile":
+        return _profile(args)
+    return 0
+
+
+def _profile(args) -> int:
+    if args.explain is not None and args.explain not in profile.EXPLAIN_LEVELS:
+        print("Explaining can be just-do-it, a-little or teach-me.")
+        return 2
+    p = profile.read() or profile.Profile()
+    for key in ("name", "tone", "explain", "workspace"):
+        value = getattr(args, key)
+        if value is not None:
+            setattr(p, key, value)
+    if args.interests is not None:
+        p.interests = args.interests
+    try:
+        profile.write(p, _stamp())
+    except profile.UnreadableFile:
+        print("Your existing Claude notes couldn't be read, so nothing was changed.")
+        return 2
+    except OSError:
+        print("Your profile couldn't be saved, so nothing was changed.")
+        return 1
+    print("Your profile is saved.")
     return 0
 
 
