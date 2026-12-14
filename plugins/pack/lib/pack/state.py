@@ -10,6 +10,9 @@ from pathlib import Path
 from . import paths
 
 STEPS = ("settings", "profile", "workspace")
+# The main conversation's model: Opus at install, Sonnet if the friend chooses it at a
+# staff meeting. Kept here so a later settings merge keeps their choice.
+MAIN_MODELS = ("opus", "sonnet")
 
 
 def state_path() -> Path:
@@ -18,7 +21,7 @@ def state_path() -> Path:
 
 def read() -> dict:
     """The saved state, with defaults filled in; an unreadable file counts as empty."""
-    state = {"setup_version": 0, "steps_done": [], "workspace": ""}
+    state = {"setup_version": 0, "steps_done": [], "workspace": "", "model": MAIN_MODELS[0]}
     try:
         data = json.loads(state_path().read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -31,6 +34,8 @@ def read() -> dict:
         state["steps_done"] = [s for s in STEPS if s in data["steps_done"]]
     if isinstance(data.get("workspace"), str):
         state["workspace"] = data["workspace"]
+    if data.get("model") in MAIN_MODELS:
+        state["model"] = data["model"]
     return state
 
 

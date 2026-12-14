@@ -1,0 +1,40 @@
+---
+name: design-system
+description: Use when building or restyling a tool, when the friend wants one tool to look different from the rest, when they want something changed across all their tools, or when a staff meeting reviews which tool-level looks to adopt.
+---
+
+# Their design system
+
+Their look lives in `design-system/`: `tokens.css` (the values) and `guidelines.md` (how to use them). Both Claude Code and Claude Design read these files, so every new tool and every new design starts from them. Keep every existing variable name (tools depend on them) and the "Chosen at setup:" line in the guidelines (setup reads it).
+
+## Applying it to a tool
+
+- Every tool page links `../design-system/tokens.css` and follows `guidelines.md`.
+- Use the variables (`var(--color-accent)`, `var(--space-4)`), never literal colors, fonts or sizes the tokens already cover.
+- A Claude Design brief or design includes the look: the values from `tokens.css` and the rules from `guidelines.md`.
+
+## One tool, its own look
+
+When they want a tool to look different ("make the plant log green"), the difference stays in that tool. At the top of the tool's own styles, override only the variables that change, with a comment saying why in their words:
+
+```css
+/* The plant log's own look: "greener, like the plants" */
+:root { --color-accent: #3d6b57; }
+```
+
+Never edit `design-system/` for one tool's request.
+
+## Changing it for every tool
+
+A change they ask for across all their tools ("use that green everywhere") is an adoption (below), done straight away. A whole new mood, type feel or density goes through the welcome skill's look step.
+
+## Candidates for adoption (staff meetings)
+
+Before a staff meeting, look through each tool's own styles for design-system variables it overrides and for colors or fonts it sets directly instead of through a variable (sizes and spacing set directly are layout, not look). Each one is a **candidate**, and the friend decides: adopt it for every tool, or keep it in its tool. Recommend adopting when two or more tools share it or they said they'd like it everywhere; otherwise recommend keeping it in the tool. Name each in plain words: what it is, which tools use it, and what adopting it would change for the others. At most three per meeting, the most used first.
+
+## Adopting (after they say yes)
+
+1. Change the value in `tokens.css`, or add a new variable with a clear name when it's a new kind of thing. Keep every existing name.
+2. Add a line to `guidelines.md`: `Adopted <date>: <what, in plain words>, from <tool>.`
+3. Remove the now-matching override from the tools that had it, so they follow the design system again.
+4. Show the result (the home page and one affected tool, in the Browser pane or with `pack-show`), then save a version: `pack-checkpoint "Added <what> to your look"`.

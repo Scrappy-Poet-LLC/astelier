@@ -41,6 +41,8 @@ def main(argv=None) -> int:
     w = sub.add_parser("workspace", help="create your workspace folder")
     w.add_argument("root")
     sub.add_parser("show", help="print your saved choices and your own notes for Claude")
+    m = sub.add_parser("model", help="choose the main conversation's model")
+    m.add_argument("choice", choices=state.MAIN_MODELS)
     args = parser.parse_args(argv)
 
     if args.command == "settings":
@@ -61,6 +63,32 @@ def main(argv=None) -> int:
         return _workspace(args)
     if args.command == "show":
         return _show()
+    if args.command == "model":
+        return _model(args.choice)
+    return 0
+
+
+def _model(choice: str) -> int:
+    """Switch the main conversation's model, as the friend decided at a staff meeting.
+    Settings are written first, so the choice is saved only once it's in effect."""
+    try:
+        settings.write_user_settings(_stamp(), choice)
+    except settings.UnreadableSettings:
+        print("Your existing Claude settings couldn't be read, so nothing was changed.")
+        return 2
+    except OSError:
+        print("Your Claude settings couldn't be saved, so nothing was changed.")
+        return 1
+    try:
+        current = state.read()
+        current["model"] = choice
+        state.write(current)
+    except OSError:
+        print("Your choice of model couldn't be saved.")
+        return 1
+    if not _record("settings"):
+        return 1
+    print(f"From your next session, I'll work on {choice.capitalize()}.")
     return 0
 
 

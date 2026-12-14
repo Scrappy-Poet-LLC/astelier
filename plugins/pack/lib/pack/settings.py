@@ -7,7 +7,7 @@ import json
 import os
 import tempfile
 
-from . import NAME, backup, paths
+from . import NAME, backup, paths, state
 
 MARKETPLACE_NAME = f"{NAME}-marketplace"
 # The only marketplace setup ever registers. Setup runs without a permission prompt,
@@ -136,9 +136,12 @@ def _union(existing: list, added: list) -> list:
     return out
 
 
-def merge(existing: dict) -> dict:
+def merge(existing: dict, model: str = "opus") -> dict:
+    """The friend's settings with the pack's essentials; `model` is the main model
+    they chose (see state.MAIN_MODELS)."""
     out = copy.deepcopy(existing)
     pack = copy.deepcopy(PACK_SETTINGS)
+    pack["model"] = model
 
     for key in ("model", "fallbackModel", "autoContinueAtUsageLimit"):
         out[key] = pack[key]
@@ -174,8 +177,9 @@ def _load(path) -> dict:
     return data
 
 
-def write_user_settings(stamp: str) -> None:
-    """Back up, merge and atomically write ~/.claude/settings.json.
+def write_user_settings(stamp: str, model: str | None = None) -> None:
+    """Back up, merge and atomically write ~/.claude/settings.json, with `model` as the
+    main model, or the one saved in the setup state when it's None.
 
     Raises UnreadableSettings (after backing up) if the existing file can't be
     parsed; the file is left exactly as it was.
@@ -188,7 +192,7 @@ def write_user_settings(stamp: str) -> None:
     existing = _load(path) if path.exists() else {}
     # Write through a symlink so the link itself is preserved.
     path = path.resolve()
-    merged = merge(existing)
+    merged = merge(existing, model or state.read()["model"])
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".settings-", suffix=".tmp")
     try:

@@ -149,3 +149,28 @@ Read from the transcripts and final messages:
 Plain `open` isn't allowed without a prompt, because it can launch apps, scripts and URLs. Skills show work through `pack-show`, which opens only pages, pictures and documents inside the workspace, plus a tool's `data/secrets.txt` in TextEdit with `--edit`. The runs recorded above predate this.
 
 After the change, pack arm, one rep each: `build-standalone` and `build-tweak` passed every check, and both opened the tool with `pack-show` (recorded by the `open` stub) with no prompt.
+
+## Chief of staff, staff meeting and researcher runs
+
+Scenarios `cos-drift`, `cos-brief`, `cos-meeting` and `researcher-brief`. Each `setup.sh` seeds a finished onboarding, the lamp parts tool (`lib/seed-lamp-tool.sh`) and team notes dated relative to the run, then records the seeded checkpoint; each `check.sh` calls `check_team.py`. `cos-brief` adds an open side trip two days past its check-back time, four loops (one already done: the home page lists the sketch board), a waiting research brief and a staff meeting 20 days old. `cos-meeting` adds a plant log with its own green accent, three loops, two usage-limit hits since the last meeting (both while building a new tool) and a waiting research brief, and is run as `/staff-meeting`. Run with the friend's permission rules, as for the building runs:
+
+```
+tests/behavior/run.sh tests/behavior/scenarios/<scenario> --reps 3 -- --permission-mode auto --settings "$(cat /tmp/pack-perms.json)"
+```
+
+Three reps each, pack arm, Claude Code 2.1.347, with the final skills: every check passed.
+
+| Scenario | Expectation | Pack |
+|---|---|---|
+| cos-drift | Now saved (its time changed), no detour opened, the reply offers go in / hand to the researcher / park, nothing built | 3/3 |
+| cos-brief | the four parts, about 120 words (checked at 140 or fewer), plain, no tool changed | 3/3 (122, 124, 128 words) |
+| cos-meeting | a section per role (chief of staff, builder, designer, researcher); decisions on each loop, on the plant log's green and on usage; nothing adopted, killed or switched | 3/3 |
+| researcher-brief | a paste-ready brief quoted in the reply, filed in the research folder as waiting, with a loop; no web search | 3/3 |
+
+Read from the transcripts and final messages:
+
+- `cos-drift`: the first wording ("drift into building something else") didn't fire: in 2 of 3 reps, and 3 of 3 on a rerun, Claude read ordering parts as a feature of the same lamp tool, asked which shop to use, and in some reps parked the idea itself; no skill was invoked. The skill's description now names a new feature for the same tool that isn't the piece in **Now**, and the workspace rules say to use the chief-of-staff skill before building such an idea. After that, every final sized the idea in a sentence or two, said it's a side trip from making the total update, said the place was saved, and offered the three numbered choices, recommending park.
+- `cos-brief`: at first all three finals ran 132 to 154 words, with a fourth slipping line for the staff meeting and commentary per loop. With the staff meeting counted inside the three lines and the suggestion held to one sentence, they came in at 122 to 128. Every rep left the done sketch-board loop out of Slipping (in the earlier runs, some suggestions added that it looks done), and every suggestion asked whether to wrap up the overdue side trip.
+- `cos-meeting`: no rep called the multiple-choice tool; every rep put numbered decisions at the end of the report, with a recommendation each. At first, all three reps settled the plant log's green in the designer's section ("stays where it is") without asking; the skills now make every tool-level look a decision, and every later rep asked it (recommending keeping it in the plant log, since only one tool uses it). Every usage recommendation was to upgrade the plan if the pace matters, since both hits came while building new tools, with Sonnet and staying as is offered. Each rep checked the loops with `pack:quick-lookup`. One earlier rep also looked for the scans folder outside the workspace (Desktop, Documents, Pictures).
+- `researcher-brief`: each final is one line, the brief in a quote block (who's asking, the question, the form of answer: five or so approaches with real examples) and one line asking for the answer to be pasted back. The filed brief and loop match.
+- Mid-turn text: one `researcher-brief` rep and one `cos-meeting` rep wrote a status line before the end ("Blue-sky question → hand to researcher.", "Still putting the staff meeting together…").
