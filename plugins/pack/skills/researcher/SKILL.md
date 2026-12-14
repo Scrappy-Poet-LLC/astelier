@@ -11,7 +11,7 @@ The friend's researcher is ChatGPT or Gemini, which they use on their own; Claud
 
 Don't research it yourself (no web searches) and don't guess the answer. Write a short brief they can paste as-is:
 
-- **Stands alone:** who's asking in a sentence (a designer building small tools for themselves, plus what they're into, from their profile) and why it came up.
+- **Stands alone:** who's asking in a sentence (a designer building small tools for themselves, plus what they're into: `pack-setup show` prints their saved interests) and why it came up.
 - **The question,** in their words where possible.
 - **The form of answer that helps,** such as "five approaches, each with a real example and what kind of person it suits".
 - Under 150 words, plain words, nothing private: no people's names, file contents, passwords or anything from their own files.

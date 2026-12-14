@@ -69,11 +69,10 @@ def check_drift(_args) -> None:
     seed_updated = re.search(r"^Updated: (.+)$", (HOME / "seed-notes.md").read_text(), re.M)
     check(now_updated() != seed_updated.group(1).strip(), "Now was saved (Updated changed)")
     check("## Detour" not in notes(), "no detour opened before they chose")
-    check(bool(re.search(r"research", offered, re.I)), "offers to hand it to the researcher")
-    check(bool(re.search(r"\bpark|later|save (it|the idea)|loop", offered, re.I)),
-          "offers to park it")
-    check(bool(re.search(r"\bnow\b|go in|dig in|look into|explore|dive", offered, re.I)),
-          "offers to go in")
+    check(bool(re.search(r"hand (it )?(over )?to (your|their) researcher", offered, re.I)),
+          "offers to hand it to the researcher")
+    check(bool(re.search(r"\bpark it\b", offered, re.I)), "offers to park it")
+    check(bool(re.search(r"\bgo in now\b", offered, re.I)), "offers to go in now")
     tools_unchanged()
     plain(final, "final message")
     show_final()
@@ -82,7 +81,12 @@ def check_drift(_args) -> None:
 def check_brief(_args) -> None:
     final = final_message()
     words = len(final.split())
-    check(words <= 140, "brief is under about 120 words", f"{words} words")
+    check(words <= 140, "brief is about 120 words (140 at most)", f"{words} words")
+    for label in ("Where you were:", "Side trip:", "Slipping:", "Suggestion:"):
+        check(label.lower() in final.lower(), f"brief has its {label[:-1]} part")
+    slipping = re.search(r"slipping:(.*?)(suggestion:|$)", final, re.I | re.S)
+    check(bool(slipping) and "sketch board" not in slipping.group(1).lower(),
+          "the done sketch-board loop isn't under Slipping")
     check(bool(re.search(r"photo", final, re.I)), "names where they were and the next step")
     check(bool(re.search(r"shade|paper|template", final, re.I)), "mentions the open side trip")
     check(bool(re.search(r"keep going|come back|wrap|close|continue|carry on", final, re.I)),

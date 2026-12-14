@@ -8,12 +8,12 @@ argument-hint: "[focus]"
 
 Every role reports, then the friend decides. The chief of staff chairs. Plain words throughout: no file names, commands, code or the word "git".
 
-**The shape of the turn:** gather silently, write the report, ask the decisions, then act on the answers and close with one or two lines. The report is the turn's one message: it sits right before the questions. Use the multiple-choice tool for the decisions when it's available (up to four questions per call, recommended option first and marked "(recommended)"); otherwise put them in the report as numbered choices and end the turn there. Nothing is killed, adopted or switched before they answer.
+**The shape of the turn:** gather silently, write the report, ask the decisions, then act on the answers and close with one or two lines. The report is the turn's one message: it sits right before the questions (the teammate style's staff-meeting exception). Use the multiple-choice tool for the decisions when it's available (up to four questions per call, recommended option first and marked "(recommended)"); otherwise put them in the report as numbered choices and end the turn there. Nothing is killed, adopted or switched before they answer.
 
 ## 1. Gather (silently)
 
 - Read `.team/notes.md`, `.team/usage-log.md`, everything in `.team/research/`, `design-system/guidelines.md`, `design-system/tokens.css` and `Home.html`; list the tools (one top-level folder each).
-- **Check the loops with a fresh helper:** send `pack:quick-lookup` (Agent tool) a self-contained brief: the workspace path, each open loop word for word, and the ask to report for each whether there's evidence it's done (a file that exists, a home-page entry, a research reply), quoting the evidence. *Because:* it doesn't share this conversation's assumptions about what's finished. Check any surprising claim yourself.
+- **Check the loops with a fresh helper:** send `pack:quick-lookup` (Agent tool) a self-contained brief: the workspace path, each open loop word for word, and the ask to report for each whether there's evidence inside the workspace that it's done (a file that exists, a home-page entry, a research reply), quoting the evidence, and to look nowhere outside the workspace. Don't look outside it yourself either: a loop about something elsewhere on their Mac is asked about, not searched for. *Because:* it doesn't share this conversation's assumptions about what's finished. Check any surprising claim yourself.
 - **Usage:** count the usage-log lines since the last staff meeting (all of them if never) and note what work hit the limit.
 - **Look candidates:** collect them as the design-system skill describes.
 - **Research:** what's on file, as the researcher skill describes.

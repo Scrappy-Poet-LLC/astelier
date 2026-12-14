@@ -5,7 +5,7 @@ description: Use when the friend asks where they were, what they were doing or w
 
 # The brief
 
-Where they were, in under a minute of reading: **at most 120 words, counted before sending**; cut words, not parts. Plain words, no file names, commands or the word "git". It's the turn's one message.
+Where they were, in under a minute of reading: **about 120 words, counted before sending**; cut words, not parts. Plain words, no file names, commands or the word "git". It's the turn's one message.
 
 ## Before writing it (silently)
 
