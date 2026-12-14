@@ -53,11 +53,20 @@ PACK_ASK = [
     "Bash(osascript *)",
 ]
 
+# The pack's own status and checkpoint helpers run without a prompt; auto mode's
+# classifier otherwise blocks them. Trashing stays an ask.
+PACK_ALLOW = [
+    f"Bash({NAME}-status)",
+    f"Bash({NAME}-status *)",
+    f"Bash({NAME}-checkpoint *)",
+]
+
 PACK_SETTINGS = {
     "model": "opus",
     "fallbackModel": ["sonnet"],
     "autoContinueAtUsageLimit": True,
-    "permissions": {"defaultMode": "auto", "deny": PACK_DENY, "ask": PACK_ASK},
+    "permissions": {"defaultMode": "auto", "deny": PACK_DENY, "ask": PACK_ASK,
+                    "allow": PACK_ALLOW},
     "extraKnownMarketplaces": {
         MARKETPLACE_NAME: {"source": {"source": "github", "repo": ""}, "autoUpdate": True}
     },
@@ -124,8 +133,9 @@ def merge(existing: dict, marketplace_repo: str) -> dict:
     for key in ("deny", "ask"):
         current = perms.get(key)
         perms[key] = _union(current if isinstance(current, list) else [], pack["permissions"][key])
-    if isinstance(perms.get("allow"), list):
-        perms["allow"] = prune_allows(perms["allow"])
+    current = perms.get("allow")
+    perms["allow"] = _union(prune_allows(current) if isinstance(current, list) else [],
+                            pack["permissions"]["allow"])
     out["permissions"] = perms
 
     for key in ("extraKnownMarketplaces", "enabledPlugins"):

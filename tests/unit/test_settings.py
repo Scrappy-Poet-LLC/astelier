@@ -29,6 +29,7 @@ EXPECTED_ASK = [
     "Bash(brew *)", "Bash(npm install -g *)", "Bash(npm i -g *)", "Bash(pip install *)",
     "Bash(pip3 install *)", "Bash(trash *)", "Bash(pack-trash *)", "Bash(osascript *)",
 ]
+EXPECTED_ALLOW = ["Bash(pack-status)", "Bash(pack-status *)", "Bash(pack-checkpoint *)"]
 
 
 class SettingsTest(unittest.TestCase):
@@ -65,6 +66,7 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(got["permissions"]["defaultMode"], "auto")
         self.assertEqual(got["permissions"]["deny"], EXPECTED_DENY)
         self.assertEqual(got["permissions"]["ask"], EXPECTED_ASK)
+        self.assertEqual(got["permissions"]["allow"], EXPECTED_ALLOW)
         self.assertEqual(got["extraKnownMarketplaces"][settings.MARKETPLACE_NAME],
                          {"source": {"source": "github", "repo": REPO}, "autoUpdate": True})
         self.assertEqual(got["enabledPlugins"], {settings.PLUGIN_KEY: True})
@@ -94,7 +96,7 @@ class SettingsTest(unittest.TestCase):
         self.assertIn("Bash(curl *)", perms["deny"])
         for rule in EXPECTED_DENY:
             self.assertEqual(perms["deny"].count(rule), 1)
-        self.assertEqual(perms["allow"], ["Bash(ls *)"])
+        self.assertEqual(perms["allow"], ["Bash(ls *)"] + EXPECTED_ALLOW)
 
     def test_prune_allows_matches_whole_commands(self):
         allow = ["Bash(git push origin main)", "Bash(git status *)", "Bash(sh)",
@@ -106,6 +108,13 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(settings.prune_allows(["Bash(bash build.sh)", "Bash(bashcompinit)",
                                                 "Bash(env sudo ls)", "Bash(/bin/rm x)"]),
                          ["Bash(bashcompinit)"])
+
+    def test_pack_allows_unioned_once(self):
+        self.write({"permissions": {"allow": ["Bash(pack-status *)", "Bash(ls *)"]}})
+        self.assertEqual(self.run_cli().returncode, 0)
+        self.assertEqual(self.read()["permissions"]["allow"],
+                         ["Bash(pack-status *)", "Bash(ls *)", "Bash(pack-status)",
+                          "Bash(pack-checkpoint *)"])
 
     def test_idempotent(self):
         self.write({"theme": "dark", "permissions": {"allow": ["Bash(sudo *)"]}})
