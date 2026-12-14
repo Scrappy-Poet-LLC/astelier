@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Runs all unit tests, then validates the marketplace and plugin. Exit 0 = green.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+python3 -I -m unittest discover -s tests/unit -t .
+
+# `claude plugin validate --strict` fails on the "No version specified" warning,
+# but the pack deliberately has no version so installs track commits. Every other
+# warning or error still fails the run.
+validate() {
+  local report status=0
+  report=$(claude plugin validate --strict --json "$1") || status=$?
+  if [ "$status" -eq 0 ]; then
+    echo "valid: $1"
+    return 0
+  fi
+  printf '%s' "$report" | python3 -I -c '
+import json, sys
+m = json.load(sys.stdin)["manifest"]
+bad = list(m["errors"]) + [w for w in m["warnings"] if not w["message"].startswith("No version specified")]
+for b in bad:
+    print("validate:", b["path"], "-", b["message"], file=sys.stderr)
+sys.exit(1 if bad else 0)
+' && echo "valid (version warning accepted): $1"
+}
+validate .
+validate plugins/pack

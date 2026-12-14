@@ -1,2 +1,4 @@
 __plans__/
 .DS_Store
+tests/behavior/out/
+__pycache__/

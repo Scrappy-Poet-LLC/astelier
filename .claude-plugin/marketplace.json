@@ -1,0 +1,16 @@
+{
+  "name": "pack-marketplace",
+  "owner": {
+    "name": "Scrappy Poet LLC"
+  },
+  "plugins": [
+    {
+      "name": "pack",
+      "source": "./plugins/pack",
+      "description": "Makes Claude Code a plain-spoken teammate for building your own tools."
+    }
+  ],
+  "metadata": {
+    "description": "Makes Claude Code a plain-spoken teammate for building your own tools."
+  }
+}
