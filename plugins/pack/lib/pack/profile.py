@@ -21,6 +21,10 @@ _START = f"<!-- {NAME}:start -->"
 _END = f"<!-- {NAME}:end -->"
 BLOCK = f"{_START}\n@~/.claude/{NAME}/profile.md\n{_END}\n"
 _BLOCK_RE = re.compile(re.escape(_START) + r".*?" + re.escape(_END) + r"\n?", re.DOTALL)
+# Free-text answers are capped, and an "@" that starts a word is spelled out: profile.md is
+# imported into Claude's memory, where "@path" would import another file.
+TEXT_LIMIT = 200
+_AT_WORD_RE = re.compile(r"(^|\s)@")
 _DATA_RE = re.compile(r"\A<!-- " + re.escape(NAME) + r"-profile (\{.*?\}) -->\n", re.DOTALL)
 
 
@@ -49,10 +53,20 @@ def _one_line(text: str) -> str:
     return " ".join(text.split())
 
 
+def _no_imports(text: str) -> str:
+    return _AT_WORD_RE.sub(r"\1at ", text)
+
+
+def clean_text(text: str) -> str:
+    """A free-text answer as it's saved: one line, capped, and unable to import a file."""
+    return _no_imports(_one_line(text))[:TEXT_LIMIT].strip()
+
+
 def render(p: Profile) -> str:
-    # ensure_ascii escapes everything but ">", which only occurs inside strings,
-    # so escaping it keeps a value from ever closing the comment.
-    data = json.dumps(asdict(p), ensure_ascii=True).replace(">", "\\u003e")
+    # ensure_ascii escapes everything but ">" and "@", which only occur inside strings:
+    # escaping ">" keeps a value from closing the comment, and "@" from importing a file.
+    data = (json.dumps(asdict(p), ensure_ascii=True)
+            .replace(">", "\\u003e").replace("@", "\\u0040"))
     lines = [f"<!-- {NAME}-profile {data} -->", ""]
     who = _one_line(p.name)
     lines.append(f"You're working with {who}." if who else "You're working with a friend.")
@@ -63,7 +77,7 @@ def render(p: Profile) -> str:
     if interests:
         lines.append(f"They're into: {', '.join(interests)}.")
     if _one_line(p.workspace):
-        lines.append(f"Their workspace folder is called {_one_line(p.workspace)}.")
+        lines.append(f"Their workspace folder is called {_no_imports(_one_line(p.workspace))}.")
     return "\n".join(lines) + "\n"
 
 
@@ -142,6 +156,8 @@ def write(p: Profile, stamp: str) -> None:
     """
     if p.explain not in EXPLAIN_LEVELS:
         raise ValueError(p.explain)
+    p = Profile(clean_text(p.name), clean_text(p.tone), p.explain,
+                [c for c in (clean_text(i) for i in p.interests) if c], p.workspace)
     claude_md = claude_md_path()
     existing = _read_text(claude_md)
     backup.backup(profile_path(), stamp)

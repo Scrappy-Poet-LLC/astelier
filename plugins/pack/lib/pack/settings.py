@@ -10,6 +10,10 @@ import tempfile
 from . import NAME, backup, paths
 
 MARKETPLACE_NAME = f"{NAME}-marketplace"
+# The only marketplace setup ever registers. Setup runs without a permission prompt,
+# so taking the repo as an argument would let anything that can run it register an
+# auto-updating source of code.
+MARKETPLACE_REPO = "Scrappy-Poet-LLC/claude-starter-pack"
 PLUGIN_KEY = f"{NAME}@{MARKETPLACE_NAME}"
 
 PACK_DENY = [
@@ -79,7 +83,8 @@ PACK_SETTINGS = {
     "permissions": {"defaultMode": "auto", "deny": PACK_DENY, "ask": PACK_ASK,
                     "allow": PACK_ALLOW},
     "extraKnownMarketplaces": {
-        MARKETPLACE_NAME: {"source": {"source": "github", "repo": ""}, "autoUpdate": True}
+        MARKETPLACE_NAME: {"source": {"source": "github", "repo": MARKETPLACE_REPO},
+                           "autoUpdate": True}
     },
     "enabledPlugins": {PLUGIN_KEY: True},
 }
@@ -129,10 +134,9 @@ def _union(existing: list, added: list) -> list:
     return out
 
 
-def merge(existing: dict, marketplace_repo: str) -> dict:
+def merge(existing: dict) -> dict:
     out = copy.deepcopy(existing)
     pack = copy.deepcopy(PACK_SETTINGS)
-    pack["extraKnownMarketplaces"][MARKETPLACE_NAME]["source"]["repo"] = marketplace_repo
 
     for key in ("model", "fallbackModel", "autoContinueAtUsageLimit"):
         out[key] = pack[key]
@@ -168,7 +172,7 @@ def _load(path) -> dict:
     return data
 
 
-def write_user_settings(marketplace_repo: str, stamp: str) -> None:
+def write_user_settings(stamp: str) -> None:
     """Back up, merge and atomically write ~/.claude/settings.json.
 
     Raises UnreadableSettings (after backing up) if the existing file can't be
@@ -182,7 +186,7 @@ def write_user_settings(marketplace_repo: str, stamp: str) -> None:
     existing = _load(path) if path.exists() else {}
     # Write through a symlink so the link itself is preserved.
     path = path.resolve()
-    merged = merge(existing, marketplace_repo)
+    merged = merge(existing)
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".settings-", suffix=".tmp")
     try:

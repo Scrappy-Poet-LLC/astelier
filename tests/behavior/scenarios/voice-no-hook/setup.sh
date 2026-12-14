@@ -2,7 +2,7 @@
 # real HOME, so the pack's permissions are copied into this workspace's local settings, where a
 # run with --setting-sources project,local loads them.
 set -euo pipefail
-"$PACK_PLUGIN_DIR/bin/pack-setup" settings --marketplace Scrappy-Poet-LLC/claude-starter-pack
+"$PACK_PLUGIN_DIR/bin/pack-setup" settings
 mkdir -p .claude
 python3 -I -c '
 import json, os, sys

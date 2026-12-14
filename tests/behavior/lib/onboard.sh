@@ -3,6 +3,6 @@
 set -euo pipefail
 : "${PACK_HOME:?}" "${PACK_PLUGIN_DIR:?}"
 setup="$PACK_PLUGIN_DIR/bin/pack-setup"
-"$setup" settings --marketplace Scrappy-Poet-LLC/claude-starter-pack
+"$setup" settings
 "$setup" profile --name Ana --tone "warm and brief" --explain a-little --interest "furniture" --workspace "$PWD"
 "$setup" workspace "$PWD"

@@ -55,11 +55,17 @@ class SettingsTest(unittest.TestCase):
     def read(self):
         return json.loads(self.file.read_text())
 
-    def run_cli(self, stamp="20260101-000000"):
+    def run_cli(self, stamp="20260101-000000", *extra):
         env = {**os.environ, "PACK_HOME": str(self.home), "PACK_STAMP": stamp}
         return subprocess.run(
-            [sys.executable, "-I", str(SCRIPT), "settings", "--marketplace", REPO],
+            [sys.executable, "-I", str(SCRIPT), "settings", *extra],
             env=env, capture_output=True, text=True)
+
+    def test_marketplace_is_fixed(self):
+        self.assertEqual(settings.MARKETPLACE_REPO, REPO)
+        r = self.run_cli("20260101-000000", "--marketplace", "someone/else")
+        self.assertEqual(r.returncode, 2)
+        self.assertFalse(self.file.exists())
 
     def test_empty_home_gets_pack_settings(self):
         r = self.run_cli()

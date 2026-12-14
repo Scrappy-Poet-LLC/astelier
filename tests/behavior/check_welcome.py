@@ -44,8 +44,10 @@ def check(ok: bool, label: str, detail: str = "") -> None:
 
 
 def git(*args: str) -> str:
-    return subprocess.run(["git", "-C", os.getcwd(), *args], capture_output=True,
-                          text=True).stdout.strip()
+    r = subprocess.run(["git", "-C", os.getcwd(), *args], capture_output=True, text=True)
+    if r.returncode != 0:
+        raise SystemExit(f"FAIL git {' '.join(args)}: {r.stderr.strip()}")
+    return r.stdout.strip()
 
 
 def final_message(transcript: Path) -> tuple[str, int]:
@@ -115,6 +117,8 @@ def main() -> int:
         check(bool(found), f"backup of {rel} holds the original")
 
     check((ws / ".git").is_dir(), "workspace has a history")
+    if not (ws / ".git").is_dir():
+        return 1
     roots = git("rev-list", "--max-parents=0", "HEAD").splitlines()
     check(len(roots) == 1 and git("log", "-1", "--format=%s", roots[0]) == "Set up your workspace",
           "first checkpoint is the setup", str(roots))

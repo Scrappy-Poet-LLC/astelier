@@ -85,7 +85,8 @@ class ProfileTest(unittest.TestCase):
                         workspace="Café")
         profile.write(p, "s1")
         got = profile.read()
-        self.assertEqual(got, profile.Profile("Zoë \"Z\" <-->", "warm\nand brief", "a-little",
+        # Free text is saved as one line.
+        self.assertEqual(got, profile.Profile("Zoë \"Z\" <-->", "warm and brief", "a-little",
                                               ["a, b", "--> c"], "Café"))
 
     def test_read_missing_is_none(self):
@@ -115,6 +116,23 @@ class ProfileTest(unittest.TestCase):
         profile.write(self.sample(), "s1")
         self.assertTrue(self.claude_md.is_symlink())
         self.assertIn(BLOCK, real.read_text())
+
+    def test_free_text_capped_at_200(self):
+        r = self.cli("--name", "A" * 500, "--tone", "t" * 300, "--interest", "i" * 250)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        p = profile.read()
+        self.assertEqual((len(p.name), len(p.tone), len(p.interests[0])), (200, 200, 200))
+
+    def test_at_imports_neutralized(self):
+        r = self.cli("--name", "@~/.ssh/id_rsa", "--tone", "calm @/etc/hosts",
+                     "--interest", "@notes.md", "--workspace", "/tmp/x @y")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        text = profile.profile_path().read_text()
+        self.assertNotIn("@", text)
+        p = profile.read()
+        self.assertFalse(any(v.startswith("@") or " @" in v
+                             for v in (p.name, p.tone, *p.interests)))
+        self.assertEqual(p.workspace, "/tmp/x @y")  # a path is kept exactly, only escaped
 
     def test_cli_success_message_has_no_path(self):
         r = self.cli("--name", "Ana")

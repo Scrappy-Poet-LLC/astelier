@@ -53,6 +53,13 @@ class SetupShowTest(unittest.TestCase):
         self.assertIn("Their own notes for Claude:\nCall me Sam. Be formal.\n", out)
         self.assertNotIn(f"{NAME}:start", out)
 
+    def test_long_notes_cut_short(self):
+        self.claude_md.parent.mkdir(parents=True)
+        self.claude_md.write_text("x" * 5000)
+        out = self.show().stdout
+        self.assertIn("x" * 4000 + "\n(cut short)\n", out)
+        self.assertNotIn("x" * 4001, out)
+
     def test_icloud_folder_flagged(self):
         synced = self.home / "Documents" / "Tools"
         synced.mkdir(parents=True)

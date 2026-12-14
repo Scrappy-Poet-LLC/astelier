@@ -31,8 +31,7 @@ def _record(step: str, workspace_path: str | None = None) -> bool:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="pack-setup")
     sub = parser.add_subparsers(dest="command", required=True)
-    s = sub.add_parser("settings", help="merge the pack's essentials into your Claude settings")
-    s.add_argument("--marketplace", required=True, metavar="OWNER/REPO")
+    sub.add_parser("settings", help="merge the pack's essentials into your Claude settings")
     pr = sub.add_parser("profile", help="save your name, tone and interests")
     pr.add_argument("--name")
     pr.add_argument("--tone")
@@ -46,7 +45,7 @@ def main(argv=None) -> int:
 
     if args.command == "settings":
         try:
-            settings.write_user_settings(args.marketplace, _stamp())
+            settings.write_user_settings(_stamp())
         except settings.UnreadableSettings:
             print("Your existing Claude settings couldn't be read, so nothing was changed.")
             return 2
@@ -91,6 +90,8 @@ def _show() -> int:
     else:
         print("Their own notes for Claude:")
         print(notes[:_NOTES_LIMIT])
+        if len(notes) > _NOTES_LIMIT:
+            print("(cut short)")
     return 0
 
 

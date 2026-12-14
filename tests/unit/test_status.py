@@ -127,7 +127,7 @@ class StatusTest(unittest.TestCase):
                                capture_output=True, text=True, env=env)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         ws = self.home / "Ana's Tools"
-        setup("settings", "--marketplace", "o/r")
+        setup("settings")
         self.assertEqual(state.read()["steps_done"], ["settings"])
         setup("profile", "--name", "Ana", "--workspace", str(ws))
         setup("workspace", str(ws))
