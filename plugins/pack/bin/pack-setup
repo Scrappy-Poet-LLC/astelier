@@ -2,12 +2,14 @@
 """Setup helper for the pack. Subcommands are added as the pack grows."""
 import argparse
 import os
+import subprocess
 import sys
 from datetime import datetime
+from pathlib import Path
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "lib"))
 
-from pack import profile, settings  # noqa: E402
+from pack import profile, settings, workspace  # noqa: E402
 
 
 def _stamp() -> str:
@@ -25,6 +27,8 @@ def main(argv=None) -> int:
     pr.add_argument("--explain")
     pr.add_argument("--interest", action="append", dest="interests")
     pr.add_argument("--workspace")
+    w = sub.add_parser("workspace", help="create your workspace folder")
+    w.add_argument("root")
     args = parser.parse_args(argv)
 
     if args.command == "settings":
@@ -39,6 +43,19 @@ def main(argv=None) -> int:
         print("Your Claude settings are up to date.")
     if args.command == "profile":
         return _profile(args)
+    if args.command == "workspace":
+        return _workspace(args)
+    return 0
+
+
+def _workspace(args) -> int:
+    p = profile.read()
+    try:
+        workspace.init(Path(args.root).expanduser(), (p.name if p else "") or "Me")
+    except (OSError, subprocess.CalledProcessError):
+        print("Your workspace couldn't be set up.")
+        return 1
+    print("Your workspace is ready.")
     return 0
 
 

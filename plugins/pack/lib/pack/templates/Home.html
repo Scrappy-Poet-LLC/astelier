@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<link rel="stylesheet" href="design-system/tokens.css">
+<style>
+  body { margin: 0; padding: var(--space-6); background: var(--color-background); color: var(--color-text); font-family: var(--font-body); font-size: var(--text-base); }
+  h1 { font-size: var(--text-xl); margin: 0 0 var(--space-4); }
+  ul { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--space-3); }
+  li { background: var(--color-surface); border-radius: var(--radius); padding: var(--space-3) var(--space-4); }
+  a { color: var(--color-accent); }
+  .empty { color: var(--color-muted); }
+  ul:has(li) + .empty { display: none; }
+</style>
+</head>
+<body>
+<h1>{{title}}</h1>
+<ul>
+<!-- tools:start -->
+<!-- tools:end -->
+</ul>
+<p class="empty">Your tools will show up here.</p>
+</body>
+</html>

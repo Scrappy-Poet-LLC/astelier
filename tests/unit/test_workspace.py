@@ -1,0 +1,146 @@
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+from pack import workspace
+
+BIN = Path(__file__).resolve().parents[2] / "plugins" / "pack" / "bin"
+
+
+class WorkspaceTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.base = Path(self.tmp.name)
+        self.addCleanup(self.tmp.cleanup)
+        # Keep the developer's global git config (and signing) out of the tests.
+        empty = self.base / "empty-gitconfig"
+        empty.write_text("")
+        self.env = {"GIT_CONFIG_GLOBAL": str(empty), "GIT_CONFIG_NOSYSTEM": "1",
+                    "PACK_HOME": str(self.base / "home")}
+        saved = {k: os.environ.get(k) for k in self.env}
+        os.environ.update(self.env)
+        self.addCleanup(lambda: [os.environ.pop(k) if v is None else os.environ.__setitem__(k, v)
+                                 for k, v in saved.items()])
+        self.root = self.base / "Workspace"
+
+    def git(self, *args, root=None):
+        return subprocess.run(["git", "-C", str(root or self.root), *args], check=True,
+                              capture_output=True, text=True).stdout
+
+    def log(self, root=None):
+        return self.git("log", "--format=%s", root=root).splitlines()
+
+    def test_init_creates_layout_and_first_checkpoint(self):
+        workspace.init(self.root, "Ana")
+        for rel in (".gitignore", "CLAUDE.md", "Home.html", "design-system/tokens.css",
+                    "design-system/guidelines.md", ".team/notes.md", ".team/usage-log.md",
+                    ".team/research/.gitkeep"):
+            self.assertTrue((self.root / rel).is_file(), rel)
+        self.assertEqual(self.log(), ["Set up your workspace"])
+        self.assertEqual(self.git("config", "user.name").strip(), "Ana")
+        self.assertEqual(self.git("config", "user.email").strip(), "workspace@localhost")
+        self.assertEqual(self.git("status", "--porcelain"), "")
+        notes = (self.root / ".team/notes.md").read_text()
+        self.assertTrue(notes.startswith("# Notes\n## Now\nWorking on: (nothing yet)\nNext step: (none yet)\nUpdated: 20"))
+        self.assertTrue(notes.endswith("## Loops\n## Last staff meeting: never\n"))
+        self.assertEqual((self.root / ".team/usage-log.md").read_text(), "# Usage limits hit\n")
+        home = (self.root / "Home.html").read_text()
+        self.assertIn("<title>Ana&#x27;s tools</title>", home)
+        self.assertIn("<!-- tools:start -->", home)
+        self.assertIn("<!-- tools:end -->", home)
+        self.assertIn("design-system/tokens.css", home)
+        self.assertNotIn("git", home.lower())
+        self.assertNotIn("git", (self.root / "CLAUDE.md").read_text().lower().replace("gitignore", ""))
+
+    def test_init_twice_keeps_history(self):
+        workspace.init(self.root, "Ana")
+        (self.root / "CLAUDE.md").write_text("mine\n")
+        (self.root / "Home.html").unlink()
+        before = (self.root / ".team/notes.md").read_text()
+        workspace.init(self.root, "Ana")
+        self.assertEqual((self.root / "CLAUDE.md").read_text(), "mine\n")
+        self.assertEqual((self.root / ".team/notes.md").read_text(), before)
+        # Home.html was missing, so it comes back as a second checkpoint; rerun adds nothing more.
+        workspace.init(self.root, "Ana")
+        self.assertEqual(len(self.log()), 2)
+
+    def test_init_twice_unchanged_has_one_checkpoint(self):
+        workspace.init(self.root, "Ana")
+        workspace.init(self.root, "Ana")
+        self.assertEqual(self.log(), ["Set up your workspace"])
+
+    def test_path_with_spaces_and_unicode(self):
+        root = self.base / "Ana's Tools" / "Café"
+        workspace.init(root, "Ana")
+        self.assertEqual(self.log(root), ["Set up your workspace"])
+        (root / "Lamp Finder").mkdir()
+        (root / "Lamp Finder" / "index.html").write_text("hi")
+        self.assertTrue(workspace.checkpoint(root, "Add Lamp Finder: it's here"))
+        self.assertEqual(self.log(root)[0], "Add Lamp Finder: it's here")
+
+    def test_data_folders_ignored(self):
+        workspace.init(self.root, "Ana")
+        data = self.root / "Lamp Finder" / "data"
+        data.mkdir(parents=True)
+        (data / "x.csv").write_text("a,b\n")
+        (self.root / "Lamp Finder" / "index.html").write_text("hi")
+        self.assertTrue(workspace.checkpoint(self.root, "Add lamp finder"))
+        tracked = self.git("ls-files").splitlines()
+        self.assertIn("Lamp Finder/index.html", tracked)
+        self.assertFalse(any("x.csv" in t for t in tracked))
+
+    def test_checkpoint_noop_returns_false(self):
+        workspace.init(self.root, "Ana")
+        self.assertFalse(workspace.checkpoint(self.root, "Nothing"))
+        self.assertEqual(len(self.log()), 1)
+
+    def test_trash_moves_not_deletes(self):
+        home = self.base / "home"
+        f = self.base / "old.txt"
+        f.write_text("keep me")
+        workspace.trash([f], system_trash=None)
+        self.assertFalse(f.exists())
+        self.assertEqual((home / ".Trash" / "old.txt").read_text(), "keep me")
+
+    def test_trash_name_clash_gets_unique_name(self):
+        home = self.base / "home"
+        for body in ("one", "two"):
+            f = self.base / "old.txt"
+            f.write_text(body)
+            workspace.trash([f], system_trash=None)
+        self.assertEqual(sorted(p.read_text() for p in (home / ".Trash").iterdir()), ["one", "two"])
+
+    def test_trash_missing_path_raises_and_moves_nothing(self):
+        f = self.base / "a.txt"
+        f.write_text("x")
+        with self.assertRaises(FileNotFoundError):
+            workspace.trash([f, self.base / "nope"], system_trash=None)
+        self.assertTrue(f.exists())
+
+    def test_cli_workspace_checkpoint_and_trash(self):
+        env = dict(os.environ)
+        def run(script, *args):
+            return subprocess.run([sys.executable, "-I", str(BIN / script), *args],
+                                  capture_output=True, text=True, env=env)
+        r = run("pack-setup", "workspace", str(self.root))
+        self.assertEqual((r.returncode, r.stdout), (0, "Your workspace is ready.\n"))
+        self.assertEqual(self.git("config", "user.name").strip(), "Me")
+        # no profile workspace yet
+        r = run("pack-checkpoint", "x")
+        self.assertEqual(r.returncode, 2)
+        from pack import profile
+        profile.write(profile.Profile(name="Ana", workspace=str(self.root)), "20260101-000000")
+        (self.root / "a.txt").write_text("a")
+        r = run("pack-checkpoint", "Add a note")
+        self.assertEqual((r.returncode, r.stdout), (0, ""))
+        self.assertEqual(self.log()[0], "Add a note")
+        r = run("pack-checkpoint", "Again")
+        self.assertEqual((r.returncode, r.stdout), (0, ""))
+        self.assertEqual(len(self.log()), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

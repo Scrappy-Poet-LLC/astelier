@@ -1,0 +1,96 @@
+"""The friend's workspace: a folder with a hidden change history, checkpoints and a safe trash."""
+import html
+import shutil
+import subprocess
+from datetime import datetime
+from pathlib import Path
+
+from . import paths
+
+TEMPLATES = Path(__file__).resolve().parent / "templates"
+FIRST_CHECKPOINT = "Set up your workspace"
+USER_EMAIL = "workspace@localhost"
+SYSTEM_TRASH = "/usr/bin/trash"
+
+
+def _git(root: Path, *args: str) -> str:
+    return subprocess.run(["git", "-C", str(root), *args], check=True,
+                          capture_output=True, text=True).stdout
+
+
+def _render(name: str, friend_name: str) -> str:
+    text = (TEMPLATES / name).read_text(encoding="utf-8")
+    return (text.replace("{{title}}", html.escape(f"{friend_name}'s tools"))
+                .replace("{{updated}}", datetime.now().strftime("%Y-%m-%d %H:%M")))
+
+
+def _write_if_missing(dest: Path, template: str, friend_name: str) -> bool:
+    if dest.exists():
+        return False
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text(_render(template, friend_name), encoding="utf-8")
+    return True
+
+
+def init(root: Path, friend_name: str) -> None:
+    """Create the workspace layout and its first checkpoint; safe to run again.
+
+    Existing files are never touched, and a checkpoint is made only when
+    something was added.
+    """
+    root = Path(root)
+    root.mkdir(parents=True, exist_ok=True)
+    if not (root / ".git").exists():
+        _git(root, "init", "-q")
+        _git(root, "config", "user.name", friend_name or "Me")
+        _git(root, "config", "user.email", USER_EMAIL)
+    layout = [
+        (".gitignore", "gitignore"),
+        ("CLAUDE.md", "workspace-CLAUDE.md"),
+        ("Home.html", "Home.html"),
+        ("design-system/tokens.css", "design-system/tokens.css"),
+        ("design-system/guidelines.md", "design-system/guidelines.md"),
+        (".team/notes.md", "team/notes.md"),
+        (".team/usage-log.md", "team/usage-log.md"),
+    ]
+    added = [_write_if_missing(root / dest, tmpl, friend_name) for dest, tmpl in layout]
+    research = root / ".team" / "research"
+    if not research.exists():
+        research.mkdir(parents=True)
+        (research / ".gitkeep").touch()
+        added.append(True)
+    if any(added):
+        checkpoint(root, FIRST_CHECKPOINT)
+
+
+def checkpoint(root: Path, message: str) -> bool:
+    """Save everything that changed under `message`. False when nothing changed."""
+    root = Path(root)
+    _git(root, "add", "-A")
+    if not _git(root, "status", "--porcelain").strip():
+        return False
+    _git(root, "commit", "-q", "-m", message)
+    return True
+
+
+def trash(paths_to_trash: list[Path], system_trash: str | None = SYSTEM_TRASH) -> None:
+    """Move paths to the Trash; nothing is ever deleted.
+
+    Uses the system `trash` command when `system_trash` exists, otherwise moves
+    into ~/.Trash, adding a numeric suffix when the name is already taken.
+    """
+    targets = [Path(p).absolute() for p in paths_to_trash]
+    for t in targets:
+        if not (t.exists() or t.is_symlink()):
+            raise FileNotFoundError(str(t))
+    if system_trash and Path(system_trash).exists():
+        subprocess.run([system_trash, *map(str, targets)], check=True)
+        return
+    bin_dir = paths.home() / ".Trash"
+    bin_dir.mkdir(parents=True, exist_ok=True)
+    for t in targets:
+        dest, n = bin_dir / t.name, 1
+        while dest.exists() or dest.is_symlink():
+            n += 1
+            dest = bin_dir / f"{t.stem} {n}{t.suffix}"
+        shutil.move(str(t), str(dest))

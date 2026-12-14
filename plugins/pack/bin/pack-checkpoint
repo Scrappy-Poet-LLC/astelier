@@ -1,0 +1,35 @@
+#!/usr/bin/env -S python3 -I
+"""Save a checkpoint of the friend's workspace."""
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "lib"))
+
+from pack import paths, profile, workspace  # noqa: E402
+
+
+def main(argv=None) -> int:
+    args = sys.argv[1:] if argv is None else argv
+    if len(args) != 1 or not args[0].strip():
+        print("Say in one sentence what this checkpoint is for.")
+        return 2
+    p = profile.read()
+    if not p or not p.workspace:
+        print("Your workspace isn't set up yet.")
+        return 2
+    root = paths.home() / Path(p.workspace).expanduser()
+    if not (root / ".git").exists():
+        print("Your workspace isn't set up yet.")
+        return 2
+    try:
+        workspace.checkpoint(root, args[0].strip())
+    except (OSError, subprocess.CalledProcessError):
+        print("Your checkpoint couldn't be saved.")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
