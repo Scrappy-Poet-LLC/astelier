@@ -1,0 +1,152 @@
+"""Merge the pack's essential settings into the user's Claude settings."""
+import copy
+import json
+import os
+import tempfile
+
+from . import backup, paths
+
+MARKETPLACE_NAME = "pack-marketplace"
+PLUGIN_KEY = "pack@pack-marketplace"
+
+PACK_DENY = [
+    "Bash(sudo *)",
+    "Bash(rm *)",
+    "Bash(git push *)",
+    "Bash(security find-*)",
+    "Bash(security dump-*)",
+    "Bash(security export *)",
+    "Bash(sh)",
+    "Bash(bash)",
+    "Bash(zsh)",
+    "Read(~/Library/Keychains/**)",
+    "Read(~/Library/Safari/**)",
+    "Read(~/Library/Application Support/Google/Chrome/**)",
+    "Read(~/Library/Application Support/Firefox/**)",
+]
+PACK_ASK = [
+    "Bash(brew *)",
+    "Bash(npm install -g *)",
+    "Bash(npm i -g *)",
+    "Bash(pip install *)",
+    "Bash(pip3 install *)",
+    "Bash(trash *)",
+    "Bash(pack-trash *)",
+    "Bash(osascript *)",
+]
+
+PACK_SETTINGS = {
+    "model": "opus",
+    "fallbackModel": ["sonnet"],
+    "autoContinueAtUsageLimit": True,
+    "permissions": {"defaultMode": "auto", "deny": PACK_DENY, "ask": PACK_ASK},
+    "extraKnownMarketplaces": {
+        MARKETPLACE_NAME: {"source": {"source": "github", "repo": ""}, "autoUpdate": True}
+    },
+    "enabledPlugins": {PLUGIN_KEY: True},
+}
+
+
+class UnreadableSettings(Exception):
+    """The existing settings file exists but isn't a readable JSON object."""
+
+
+def _rule_prefix(rule: str) -> str:
+    """'Bash(rm *)' -> 'Bash(rm'; drops the closing paren and a trailing wildcard."""
+    rule = rule.strip()
+    if rule.endswith(")"):
+        rule = rule[:-1]
+    if rule.endswith("*"):
+        rule = rule[:-1]
+    if rule.endswith(":"):
+        rule = rule[:-1]
+    return rule.rstrip(" ") if not rule.endswith("-") else rule
+
+
+def _denied_prefixes() -> list[str]:
+    return [_rule_prefix(r) for r in PACK_DENY if r.startswith("Bash(")]
+
+
+def _covered(rule: str, prefix: str) -> bool:
+    norm = _rule_prefix(rule)
+    if norm == prefix:
+        return True
+    if not norm.startswith(prefix):
+        return False
+    # "Bash(sh" must not catch "Bash(shellcheck"; "Bash(security find-" ends in a
+    # separator already, so anything after it is a match.
+    return prefix.endswith("-") or norm[len(prefix)] == " "
+
+
+def prune_allows(allow: list[str]) -> list[str]:
+    prefixes = _denied_prefixes()
+    return [r for r in allow if not any(_covered(r, p) for p in prefixes)]
+
+
+def _union(existing: list, added: list) -> list:
+    out = list(existing)
+    out.extend(x for x in added if x not in out)
+    return out
+
+
+def merge(existing: dict, marketplace_repo: str) -> dict:
+    out = copy.deepcopy(existing)
+    pack = copy.deepcopy(PACK_SETTINGS)
+    pack["extraKnownMarketplaces"][MARKETPLACE_NAME]["source"]["repo"] = marketplace_repo
+
+    for key in ("model", "fallbackModel", "autoContinueAtUsageLimit"):
+        out[key] = pack[key]
+
+    perms = out.get("permissions")
+    if not isinstance(perms, dict):
+        perms = {}
+    perms["defaultMode"] = pack["permissions"]["defaultMode"]
+    for key in ("deny", "ask"):
+        current = perms.get(key)
+        perms[key] = _union(current if isinstance(current, list) else [], pack["permissions"][key])
+    if isinstance(perms.get("allow"), list):
+        perms["allow"] = prune_allows(perms["allow"])
+    out["permissions"] = perms
+
+    for key in ("extraKnownMarketplaces", "enabledPlugins"):
+        section = out.get(key)
+        if not isinstance(section, dict):
+            section = {}
+        section.update(pack[key])
+        out[key] = section
+    return out
+
+
+def _load(path) -> dict:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:  # ValueError covers bad JSON and bad UTF-8
+        raise UnreadableSettings from exc
+    if not isinstance(data, dict):
+        raise UnreadableSettings
+    return data
+
+
+def write_user_settings(marketplace_repo: str, stamp: str) -> None:
+    """Back up, merge and atomically write ~/.claude/settings.json.
+
+    Raises UnreadableSettings (after backing up) if the existing file can't be
+    parsed; the file is left exactly as it was.
+    """
+    path = paths.user_settings()
+    backup.backup(path, stamp)
+    existing = _load(path) if path.exists() else {}
+    merged = merge(existing, marketplace_repo)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".settings-", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(merged, f, indent=2, ensure_ascii=False)
+            f.write("\n")
+        if path.exists():
+            os.chmod(tmp, path.stat().st_mode & 0o7777)
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise

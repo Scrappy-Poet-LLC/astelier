@@ -1,0 +1,35 @@
+#!/usr/bin/env -S python3 -I
+"""Setup helper for the pack. Subcommands are added as the pack grows."""
+import argparse
+import os
+import sys
+from datetime import datetime
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "lib"))
+
+from pack import settings  # noqa: E402
+
+
+def _stamp() -> str:
+    return os.environ.get("PACK_STAMP") or datetime.now().strftime("%Y%m%d-%H%M%S")
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(prog="pack-setup")
+    sub = parser.add_subparsers(dest="command", required=True)
+    s = sub.add_parser("settings", help="merge the pack's essentials into your Claude settings")
+    s.add_argument("--marketplace", required=True, metavar="OWNER/REPO")
+    args = parser.parse_args(argv)
+
+    if args.command == "settings":
+        try:
+            settings.write_user_settings(args.marketplace, _stamp())
+        except settings.UnreadableSettings:
+            print("Your existing Claude settings couldn't be read, so nothing was changed.")
+            return 2
+        print("Your Claude settings are up to date.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
