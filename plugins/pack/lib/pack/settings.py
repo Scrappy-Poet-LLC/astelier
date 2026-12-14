@@ -41,6 +41,9 @@ PACK_DENY = [
     "Read(~/Library/Safari/**)",
     "Read(~/Library/Application Support/Google/Chrome/**)",
     "Read(~/Library/Application Support/Firefox/**)",
+    # Workspace git hooks and config could run code during an unprompted checkpoint.
+    "Edit(**/.git/**)",
+    "Write(**/.git/**)",
 ]
 PACK_ASK = [
     "Bash(brew *)",

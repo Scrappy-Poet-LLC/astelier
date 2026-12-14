@@ -16,9 +16,18 @@ USER_EMAIL = "workspace@localhost"
 SYSTEM_TRASH = "/usr/bin/trash"
 
 
+# Checkpoints run without a permission prompt, so nothing inside the workspace's
+# own git setup (hooks, fsmonitor) may run code when git is called.
+_SAFE_GIT = ("-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false")
+
+
+def _run_git(root: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", *_SAFE_GIT, "-C", str(root), *args], check=check,
+                          capture_output=True, text=True)
+
+
 def _git(root: Path, *args: str) -> str:
-    return subprocess.run(["git", "-C", str(root), *args], check=True,
-                          capture_output=True, text=True).stdout
+    return _run_git(root, *args).stdout
 
 
 def _render(name: str, friend_name: str) -> str:
@@ -36,8 +45,7 @@ def _write_if_missing(dest: Path, template: str, friend_name: str) -> bool:
 
 
 def _has_commits(root: Path) -> bool:
-    return subprocess.run(["git", "-C", str(root), "rev-parse", "--verify", "-q", "HEAD"],
-                          capture_output=True).returncode == 0
+    return _run_git(root, "rev-parse", "--verify", "-q", "HEAD", check=False).returncode == 0
 
 
 def init(root: Path, friend_name: str) -> None:
@@ -77,7 +85,7 @@ def checkpoint(root: Path, message: str) -> bool:
     _git(root, "add", "-A")
     if not _git(root, "status", "--porcelain").strip():
         return False
-    _git(root, "commit", "-q", "-m", message)
+    _git(root, "commit", "-q", "--no-verify", "-m", message)
     return True
 
 

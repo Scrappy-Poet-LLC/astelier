@@ -24,6 +24,7 @@ EXPECTED_DENY = [
     "Read(~/Library/Keychains/**)", "Read(~/Library/Safari/**)",
     "Read(~/Library/Application Support/Google/Chrome/**)",
     "Read(~/Library/Application Support/Firefox/**)",
+    "Edit(**/.git/**)", "Write(**/.git/**)",
 ]
 EXPECTED_ASK = [
     "Bash(brew *)", "Bash(npm install -g *)", "Bash(npm i -g *)", "Bash(pip install *)",
@@ -101,10 +102,10 @@ class SettingsTest(unittest.TestCase):
     def test_prune_allows_matches_whole_commands(self):
         allow = ["Bash(git push origin main)", "Bash(git status *)", "Bash(sh)",
                  "Bash(shellcheck *)", "Bash(rmdir x)", "Bash(security find-generic-password *)",
-                 "Bash(security list-keychains)", "Read(~/notes/**)"]
+                 "Bash(security list-keychains)", "Read(~/notes/**)", "Edit(src/.git/x)"]
         self.assertEqual(settings.prune_allows(allow),
                          ["Bash(git status *)", "Bash(shellcheck *)", "Bash(rmdir x)",
-                          "Bash(security list-keychains)", "Read(~/notes/**)"])
+                          "Bash(security list-keychains)", "Read(~/notes/**)", "Edit(src/.git/x)"])
         self.assertEqual(settings.prune_allows(["Bash(bash build.sh)", "Bash(bashcompinit)",
                                                 "Bash(env sudo ls)", "Bash(/bin/rm x)"]),
                          ["Bash(bashcompinit)"])

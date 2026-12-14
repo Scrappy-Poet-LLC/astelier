@@ -35,6 +35,18 @@ class WorkspaceTest(unittest.TestCase):
     def log(self, root=None):
         return self.git("log", "--format=%s", root=root).splitlines()
 
+    def test_checkpoint_skips_workspace_git_hooks(self):
+        workspace.init(self.root, "Ana")
+        marker = self.base / "hook-ran"
+        hook = self.root / ".git" / "hooks" / "pre-commit"
+        hook.parent.mkdir(parents=True, exist_ok=True)
+        hook.write_text(f"#!/bin/sh\ntouch '{marker}'\nexit 1\n")
+        hook.chmod(0o755)
+        (self.root / "note.txt").write_text("hi")
+        self.assertTrue(workspace.checkpoint(self.root, "Add a note"))
+        self.assertFalse(marker.exists())
+        self.assertEqual(self.log()[0], "Add a note")
+
     def test_init_creates_layout_and_first_checkpoint(self):
         workspace.init(self.root, "Ana")
         for rel in (".gitignore", "CLAUDE.md", "Home.html", "design-system/tokens.css",
