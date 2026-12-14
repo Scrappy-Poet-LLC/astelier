@@ -10,7 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "lib"))
 
-from pack import paths, show, state  # noqa: E402
+from pack import show, state  # noqa: E402
 
 
 def main(argv=None) -> int:
@@ -21,16 +21,10 @@ def main(argv=None) -> int:
     if len(args) != 1 or not args[0].strip() or args[0].startswith("-"):
         print("Say which one file to open.")
         return 2
-    # The workspace setup recorded, not the profile: the profile is the friend's free text.
-    recorded = state.read()["workspace"]
-    if not recorded:
-        print("Your workspace isn't set up yet.")
-        return 2
-    problem = paths.workspace_problem(Path(recorded))
-    if problem:
+    root, problem = state.recorded_workspace()
+    if root is None:
         print(problem)
         return 2
-    root = Path(recorded)
     try:
         show.show(root, Path(args[0]), edit=edit)
     except show.Refused as e:

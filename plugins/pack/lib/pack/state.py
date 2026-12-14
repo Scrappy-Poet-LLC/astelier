@@ -67,3 +67,16 @@ def record_step(step: str, current_version: int, workspace: str | None = None) -
     if not state["setup_version"]:
         state["setup_version"] = current_version
     write(state)
+
+
+def recorded_workspace() -> tuple[Path | None, str | None]:
+    """The workspace setup recorded, or None with a plain sentence saying why it can't be
+    used. Helpers act here without a prompt, so they never take it from the profile, which
+    holds the friend's free text."""
+    recorded = read()["workspace"]
+    if not recorded:
+        return None, "Your workspace isn't set up yet."
+    problem = paths.workspace_problem(Path(recorded))
+    if problem:
+        return None, problem
+    return Path(recorded), None

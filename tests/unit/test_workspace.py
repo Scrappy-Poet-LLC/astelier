@@ -196,18 +196,23 @@ class WorkspaceTest(unittest.TestCase):
             return subprocess.run([sys.executable, "-I", str(BIN / script), *args],
                                   capture_output=True, text=True, env=env)
         self.root.mkdir()
+        # no workspace recorded yet
+        r = run("pack-checkpoint", "x")
+        self.assertEqual((r.returncode, r.stdout), (2, "Your workspace isn't set up yet.\n"))
         r = run("pack-setup", "workspace", str(self.root))
         self.assertEqual((r.returncode, r.stdout), (0, "Your workspace is ready.\n"))
         self.assertEqual(self.git("config", "user.name").strip(), "Me")
-        # no profile workspace yet
-        r = run("pack-checkpoint", "x")
-        self.assertEqual(r.returncode, 2)
+        # The profile is free text: pointing it at another repository changes nothing.
+        decoy = self.base / "Decoy"
+        workspace.init(decoy, "Ana")
         from pack import profile
-        profile.write(profile.Profile(name="Ana", workspace=str(self.root)), "20260101-000000")
+        profile.write(profile.Profile(name="Ana", workspace=str(decoy)), "20260101-000000")
+        (decoy / "d.txt").write_text("d")
         (self.root / "a.txt").write_text("a")
         r = run("pack-checkpoint", "Add a note")
         self.assertEqual((r.returncode, r.stdout), (0, ""))
         self.assertEqual(self.log()[0], "Add a note")
+        self.assertNotIn("Add a note", self.log(root=decoy))
         r = run("pack-checkpoint", "Again")
         self.assertEqual((r.returncode, r.stdout), (0, ""))
         self.assertEqual(len(self.log()), 2)

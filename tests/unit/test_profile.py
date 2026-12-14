@@ -134,7 +134,7 @@ class ProfileTest(unittest.TestCase):
         p = profile.read()
         self.assertFalse(any(v.startswith("@") or " @" in v
                              for v in (p.name, p.tone, *p.interests)))
-        self.assertEqual(p.workspace, str(folder))  # a path is kept exactly, only escaped
+        self.assertEqual(p.workspace, str(folder.resolve()))  # kept resolved, only escaped
 
     def test_cli_success_message_has_no_path(self):
         r = self.cli("--name", "Ana")

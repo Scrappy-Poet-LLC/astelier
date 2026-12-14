@@ -35,6 +35,9 @@ def _inside(root: Path, target: Path) -> Checked:
         raise Refused("That file doesn't exist, so nothing was opened.") from None
     if not stat.S_ISREG(info.st_mode):
         raise Refused("Only files can be opened this way, so nothing was opened.")
+    # A hard link can share a file that lives outside the workspace.
+    if info.st_nlink > 1:
+        raise Refused("That file is shared with another place, so nothing was opened.")
     try:
         resolved.relative_to(root)
     except ValueError:
@@ -60,7 +63,10 @@ def secrets_file(root: Path, target: Path) -> Checked:
 
 
 def _still_the_same(checked: Checked) -> Path:
-    """Refuses if the checked file was swapped (for a link or another file) since the check."""
+    """Refuses if the checked file was swapped (for a link or another file) since the check.
+    This narrows the window between check and open; it doesn't close it, since `open`
+    takes a path. Copying to a temp file would break tools' relative links, so the
+    remaining race is accepted."""
     resolved, info = checked
     try:
         now = os.lstat(resolved)

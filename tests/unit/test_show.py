@@ -94,6 +94,11 @@ class ShowTest(unittest.TestCase):
             os.replace(other, secrets)
         self.swapped_after_check("timer/data/secrets.txt", swap, edit=True)
 
+    def test_hard_linked_file_refused(self):
+        outside = self.file("elsewhere/page.html", root=self.base)
+        os.link(outside, self.root / "timer" / "page.html")
+        self.refused("timer/page.html")
+
     def test_missing_file_refused(self):
         self.refused("timer/nothing.html")
 

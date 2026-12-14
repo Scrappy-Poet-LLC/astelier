@@ -123,18 +123,36 @@ def _show() -> int:
     return 0
 
 
-def _workspace(args) -> int:
-    problem = paths.workspace_problem(Path(args.root))
+def _workspace_root(raw: str) -> Path | None:
+    """The workspace folder, resolved once, or None after printing why it can't be used.
+    A shortcut (symlink) is refused, so the recorded folder can't be redirected later."""
+    given = Path(raw).expanduser()
+    if given.is_symlink():
+        print("That workspace folder is a shortcut to another folder, so nothing was done.")
+        return None
+    try:
+        resolved = given.resolve()
+    except (OSError, RuntimeError):
+        print("That workspace folder couldn't be found, so nothing was done.")
+        return None
+    problem = paths.workspace_problem(resolved)
     if problem:
         print(problem)
+        return None
+    return resolved
+
+
+def _workspace(args) -> int:
+    root = _workspace_root(args.root)
+    if root is None:
         return 2
     p = profile.read()
     try:
-        workspace.init(Path(args.root).expanduser().absolute(), (p.name if p else "") or "Me")
+        workspace.init(root, (p.name if p else "") or "Me")
     except (OSError, subprocess.CalledProcessError):
         print("Your workspace couldn't be set up.")
         return 1
-    if not _record("workspace", str(Path(args.root).expanduser().absolute())):
+    if not _record("workspace", str(root)):
         return 1
     print("Your workspace is ready.")
     return 0
@@ -145,10 +163,10 @@ def _profile(args) -> int:
         print("Explaining can be just-do-it, a-little or teach-me.")
         return 2
     if args.workspace is not None:
-        problem = paths.workspace_problem(Path(args.workspace))
-        if problem:
-            print(problem)
+        root = _workspace_root(args.workspace)
+        if root is None:
             return 2
+        args.workspace = str(root)
     p = profile.read() or profile.Profile()
     for key in ("name", "tone", "explain", "workspace"):
         value = getattr(args, key)

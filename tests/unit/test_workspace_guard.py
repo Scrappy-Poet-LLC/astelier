@@ -31,6 +31,7 @@ class WorkspaceGuardTest(unittest.TestCase):
         self.addCleanup(lambda: os.environ.pop("PACK_HOME") if saved is None
                         else os.environ.__setitem__("PACK_HOME", saved))
         (self.base / "a-file").write_text("x")
+        (self.base / "a-dir").mkdir()
 
     def run_bin(self, script, *args):
         return subprocess.run([sys.executable, "-I", str(BIN / script), *args],
@@ -74,6 +75,40 @@ class WorkspaceGuardTest(unittest.TestCase):
         for label, folder in self.bad().items():
             state.write({**state.read(), "workspace": str(folder)})
             r = self.run_bin("pack-show", "index.html")
+            self.assertEqual(r.returncode, 2, label)
+            self.assertTrue(r.stdout.strip().endswith("nothing was done."), (label, r.stdout))
+
+    def test_symlinked_root_refused(self):
+        real = self.home / "Real Tools"
+        real.mkdir()
+        link = self.home / "Tools Link"
+        link.symlink_to(real)
+        for args in (("workspace", str(link)), ("profile", "--name", "Ana", "--workspace", str(link))):
+            r = self.run_bin("pack-setup", *args)
+            self.assertEqual(r.returncode, 2, args)
+            self.assertEqual(r.stdout, "That workspace folder is a shortcut to another folder, "
+                                       "so nothing was done.\n")
+        self.assertFalse((real / ".git").exists())
+        self.assertEqual(state.read()["workspace"], "")
+
+    def test_normal_root_recorded_resolved(self):
+        folder = self.home / "Ana's Tools"
+        folder.mkdir()
+        # A relative path with a `..` in it is recorded as the folder itself.
+        r = subprocess.run([sys.executable, "-I", str(BIN / "pack-setup"), "workspace",
+                            "../home/Ana's Tools"], capture_output=True, text=True,
+                           env=self.env, cwd=str(self.base / "a-dir"))
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertEqual(state.read()["workspace"], str(folder.resolve()))
+        r = self.run_bin("pack-setup", "profile", "--name", "Ana", "--workspace", str(folder))
+        self.assertEqual(r.returncode, 0, r.stdout)
+        from pack import profile
+        self.assertEqual(profile.read().workspace, str(folder.resolve()))
+
+    def test_checkpoint_refuses_an_unsafe_recorded_workspace(self):
+        for label, folder in self.bad().items():
+            state.write({**state.read(), "workspace": str(folder)})
+            r = self.run_bin("pack-checkpoint", "Save")
             self.assertEqual(r.returncode, 2, label)
             self.assertTrue(r.stdout.strip().endswith("nothing was done."), (label, r.stdout))
 

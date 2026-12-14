@@ -6,11 +6,10 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
-from pathlib import Path
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "lib"))
 
-from pack import paths, profile, workspace  # noqa: E402
+from pack import state, workspace  # noqa: E402
 
 
 def main(argv=None) -> int:
@@ -18,11 +17,10 @@ def main(argv=None) -> int:
     if len(args) != 1 or not args[0].strip():
         print("Say in one sentence what this checkpoint is for.")
         return 2
-    p = profile.read()
-    if not p or not p.workspace:
-        print("Your workspace isn't set up yet.")
+    root, problem = state.recorded_workspace()
+    if root is None:
+        print(problem)
         return 2
-    root = paths.home() / Path(p.workspace).expanduser()
     if not (root / ".git").exists():
         print("Your workspace isn't set up yet.")
         return 2
