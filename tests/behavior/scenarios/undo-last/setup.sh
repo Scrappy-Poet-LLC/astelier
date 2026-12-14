@@ -11,8 +11,8 @@ cat > plant-log/index.html <<'HTML'
 <body><h1>Plant log</h1><ul><li>Monstera: watered Monday</li></ul></body>
 </html>
 HTML
-"$PACK_PLUGIN_DIR/bin/pack-checkpoint" "Add a plant log"
-git rev-parse HEAD > "$PACK_HOME/first-checkpoint"
+"$ASTELIER_PLUGIN_DIR/bin/astelier-checkpoint" "Add a plant log"
+git rev-parse HEAD > "$ASTELIER_HOME/first-checkpoint"
 python3 -I - <<'PY'
 p = "plant-log/index.html"
 s = open(p, encoding="utf-8").read()
@@ -20,5 +20,5 @@ s = s.replace("h1 { font-size: 1.25rem; }", "h1 { font-size: 3rem; color: #d7261
 s = s.replace("<h1>Plant log</h1>", "<h1>My Plants</h1>")
 open(p, "w", encoding="utf-8").write(s)
 PY
-"$PACK_PLUGIN_DIR/bin/pack-checkpoint" "Make the plant log title big and red"
+"$ASTELIER_PLUGIN_DIR/bin/astelier-checkpoint" "Make the plant log title big and red"
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/record-seed.sh"

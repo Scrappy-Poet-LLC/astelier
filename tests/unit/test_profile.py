@@ -7,9 +7,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from pack import NAME, paths, profile
+from astelier import NAME, paths, profile
 
-SCRIPT = Path(__file__).resolve().parents[2] / "plugins" / "pack" / "bin" / "pack-setup"
+SCRIPT = Path(__file__).resolve().parents[2] / "plugins" / "astelier" / "bin" / "astelier-setup"
 BLOCK = f"<!-- {NAME}:start -->\n@~/.claude/{NAME}/profile.md\n<!-- {NAME}:end -->\n"
 
 
@@ -18,14 +18,14 @@ class ProfileTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.home = Path(self.tmp.name)
         self.addCleanup(self.tmp.cleanup)
-        saved = os.environ.get("PACK_HOME")
-        os.environ["PACK_HOME"] = str(self.home)
-        self.addCleanup(lambda: os.environ.pop("PACK_HOME") if saved is None
-                        else os.environ.__setitem__("PACK_HOME", saved))
+        saved = os.environ.get("ASTELIER_HOME")
+        os.environ["ASTELIER_HOME"] = str(self.home)
+        self.addCleanup(lambda: os.environ.pop("ASTELIER_HOME") if saved is None
+                        else os.environ.__setitem__("ASTELIER_HOME", saved))
         self.claude_md = self.home / ".claude" / "CLAUDE.md"
 
     def cli(self, *args):
-        env = dict(os.environ, PACK_HOME=str(self.home), PACK_STAMP="20260101-000000")
+        env = dict(os.environ, ASTELIER_HOME=str(self.home), ASTELIER_STAMP="20260101-000000")
         return subprocess.run([sys.executable, "-I", str(SCRIPT), "profile", *args],
                               capture_output=True, text=True, env=env)
 
@@ -52,7 +52,7 @@ class ProfileTest(unittest.TestCase):
 
     def test_profile_md_prose(self):
         profile.write(self.sample(), "s1")
-        text = (paths.pack_dir() / "profile.md").read_text()
+        text = (paths.astelier_dir() / "profile.md").read_text()
         self.assertIn("You're working with Ana.", text)
         self.assertIn("Tone: casual.", text)
         self.assertIn("furniture, lighting", text)
@@ -71,13 +71,13 @@ class ProfileTest(unittest.TestCase):
         self.claude_md.parent.mkdir(parents=True)
         self.claude_md.write_text("original\n")
         profile.write(self.sample(), "s1")
-        saved = paths.pack_dir() / "backups" / "s1" / ".claude" / "CLAUDE.md"
+        saved = paths.astelier_dir() / "backups" / "s1" / ".claude" / "CLAUDE.md"
         self.assertEqual(saved.read_text(), "original\n")
 
     def test_backup_of_previous_profile(self):
         profile.write(self.sample(), "s1")
         profile.write(self.sample(name="Ben"), "s2")
-        saved = paths.pack_dir() / "backups" / "s2" / ".claude" / NAME / "profile.md"
+        saved = paths.astelier_dir() / "backups" / "s2" / ".claude" / NAME / "profile.md"
         self.assertIn("Ana", saved.read_text())
 
     def test_read_roundtrip(self):
@@ -97,7 +97,7 @@ class ProfileTest(unittest.TestCase):
         self.assertEqual(r.returncode, 2)
         self.assertNotIn("Traceback", r.stderr)
         self.assertIn("just-do-it", r.stdout)
-        self.assertFalse((paths.pack_dir() / "profile.md").exists())
+        self.assertFalse((paths.astelier_dir() / "profile.md").exists())
 
     def test_unreadable_claude_md_exits_2_unchanged(self):
         self.claude_md.parent.mkdir(parents=True)

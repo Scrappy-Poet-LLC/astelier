@@ -5,17 +5,17 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from pack import migrations, state
+from astelier import migrations, state
 
 
 class MigrationsTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        saved = os.environ.get("PACK_HOME")
-        os.environ["PACK_HOME"] = self.tmp.name
-        self.addCleanup(lambda: os.environ.pop("PACK_HOME") if saved is None
-                        else os.environ.__setitem__("PACK_HOME", saved))
+        saved = os.environ.get("ASTELIER_HOME")
+        os.environ["ASTELIER_HOME"] = self.tmp.name
+        self.addCleanup(lambda: os.environ.pop("ASTELIER_HOME") if saved is None
+                        else os.environ.__setitem__("ASTELIER_HOME", saved))
 
     def test_current_is_last_migration(self):
         self.assertEqual(migrations.CURRENT, migrations.MIGRATIONS[-1][0])

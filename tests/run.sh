@@ -31,4 +31,4 @@ sys.exit(1 if bad else 0)
 ' && echo "valid (version warning accepted): $1"
 }
 validate .
-validate plugins/pack
+validate plugins/astelier

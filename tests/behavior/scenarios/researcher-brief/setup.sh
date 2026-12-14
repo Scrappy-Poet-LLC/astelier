@@ -16,5 +16,5 @@ Updated: {f(now - timedelta(minutes=30))}
 ## Last staff meeting: never
 """)
 PY
-"$PACK_PLUGIN_DIR/bin/pack-checkpoint" "Make the total add up"
+"$ASTELIER_PLUGIN_DIR/bin/astelier-checkpoint" "Make the total add up"
 source "$here/../../lib/record-seed.sh"

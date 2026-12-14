@@ -1,4 +1,4 @@
 #!/usr/bin/env bash
-# Stands in for macOS `open` during behavior runs (called directly or by pack-show): records what would have opened, under the
+# Stands in for macOS `open` during behavior runs (called directly or by astelier-show): records what would have opened, under the
 # temp home, so runs never open windows on the developer's Mac and checks can see it.
-printf '%s\n' "$*" >> "${PACK_HOME:?}/opened.log"
+printf '%s\n' "$*" >> "${ASTELIER_HOME:?}/opened.log"

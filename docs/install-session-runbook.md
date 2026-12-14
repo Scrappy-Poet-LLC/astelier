@@ -8,13 +8,13 @@ Run the checks yourself where a check needs odd prompts, so the friend's first r
 
 - **Settings fallbacks** take effect in the next session: edit `~/.claude/settings.json` on the friend's Mac.
 - **Plugin fallbacks** (a skill, the output style or a script): make the edit in the pack's repo, commit and push it, then on the friend's Mac update the marketplace (`/plugin` > **Marketplaces** > the pack's marketplace > **Update marketplace**, or the desktop plugin manager) and start a new session.
-- **Stopgap while the update isn't out:** make the same edit in the installed copy, found with `find ~/.claude/plugins -path '*pack*' -name '<file name>'`. The next plugin update replaces it, so the repo edit is still needed.
+- **Stopgap while the update isn't out:** make the same edit in the installed copy, found with `find ~/.claude/plugins -path '*astelier*' -name '<file name>'`. The next plugin update replaces it, so the repo edit is still needed.
 
 ## During `/welcome`
 
 ### A permission prompt for the pack's status check
 
-If hooks don't run in the desktop app, Claude runs the pack's status check itself before its first reply. Before onboarding writes the settings, nothing allows that check yet, so the friend may see one permission prompt for `pack-status` (a command that only reads the setup's state). Press **Allow**; allowing it once is enough, because onboarding adds a permanent rule for it a moment later. This is also the first sign for check 1.
+If hooks don't run in the desktop app, Claude runs the pack's status check itself before its first reply. Before onboarding writes the settings, nothing allows that check yet, so the friend may see one permission prompt for `astelier-status` (a command that only reads the setup's state). Press **Allow**; allowing it once is enough, because onboarding adds a permanent rule for it a moment later. This is also the first sign for check 1.
 
 ### The first checkpoint saves
 
@@ -30,24 +30,24 @@ Expect one line ending in "Set up your workspace". If it's missing and the frien
 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -C <workspace> config --list --show-scope --name-only
 ```
 
-**Fallback:** if every extra key is harmless (it can't name a program, hook, filter or path to run), add it, lowercase, to `_ALLOWED_KEYS` in `plugins/pack/lib/pack/workspace.py`, ship that, and ask Claude to "save a version of the setup". A key that can run code is a problem to investigate, not to allow. On the Mac the pack was built on, Apple Git 2.54.0 (Apple Git-157) wrote exactly the six `core.*` keys already allowed.
+**Fallback:** if every extra key is harmless (it can't name a program, hook, filter or path to run), add it, lowercase, to `_ALLOWED_KEYS` in `plugins/astelier/lib/astelier/workspace.py`, ship that, and ask Claude to "save a version of the setup". A key that can run code is a problem to investigate, not to allow. On the Mac the pack was built on, Apple Git 2.54.0 (Apple Git-157) wrote exactly the six `core.*` keys already allowed.
 
 ## Desktop-only checks
 
 ### 1. Hooks run in the Code tab
 
-Start a new session at the workspace and type: "What does your session context say about pack setup? Quote it."
+Start a new session at the workspace and type: "What does your session context say about astelier setup? Quote it."
 
-- **Pass:** it quotes "Pack setup: done. Workspace: <folder name>." without running anything first.
+- **Pass:** it quotes "Astelier setup: done. Workspace: <folder name>." without running anything first.
 - **Fail:** it runs the status check first (a visible step), or says there's nothing.
 
-**Fallback:** nothing to change on the spot. The output style already tells Claude to run `pack-status --apply-migrations` before its first reply when the session has no "Pack setup:" facts, and that also applies updates (check 8). In the repo, delete `plugins/pack/hooks/hooks.json` and note in the spec that start-of-session checks run from the style.
+**Fallback:** nothing to change on the spot. The output style already tells Claude to run `astelier-status --apply-migrations` before its first reply when the session has no "Astelier setup:" facts, and that also applies updates (check 8). In the repo, delete `plugins/astelier/hooks/hooks.json` and note in the spec that start-of-session checks run from the style.
 
 ### 2. Multiple-choice questions render
 
 Ask: "Ask me which of three colors I like, as a multiple-choice question." Expect clickable choices.
 
-**Fallback:** make every question plain text with numbered options. `grep -rn "multiple-choice" plugins/pack` lists the five places; change each to the plain-text form:
+**Fallback:** make every question plain text with numbered options. `grep -rn "multiple-choice" plugins/astelier` lists the five places; change each to the plain-text form:
 
 - `output-styles/teammate.md` (two places): "use the multiple-choice question tool when it's available" becomes "ask in plain text with numbered options"; in the staff-meeting paragraph, keep only "as numbered choices in that same message".
 - `skills/welcome/SKILL.md`: "Use the multiple-choice question tool when it's available; otherwise ask in plain text with numbered options and wait for the answer." becomes "Ask in plain text with numbered options and wait for the answer."
@@ -61,7 +61,7 @@ Ask: "Let's look into fonts for a minute, check back with me in one minute." Cla
 - **Pass:** the session wakes on its own and asks whether to keep going or come back up.
 - **Fail:** nothing happens until the next message (which should then ask, since the check-back time has passed).
 
-**Fallback:** in `skills/chief-of-staff/SKILL.md`, delete step 3 under **Going in** ("Start the detour timer…"), change "When the timer ends, or any message arrives after the check-back time" to "When any message arrives after the check-back time", and delete "stop the timer," from **Coming back up**. The check on the next message stays.
+**Fallback:** in `skills/chief-of-staff/SKILL.md`, delete step 3 under **Going in** ("Start the detour timer…"), change "When the timer ends, or any message arrives after the check-back time" to "When any message arrives after the check-back time", delete "stop the timer," from **Coming back up**, and renumber the last step under **Going in** from 4 to 3. The check on the next message stays.
 
 ### 4. "Ask only when risky" in practice
 
@@ -79,8 +79,8 @@ Start a new session. The mode picker under the prompt box should show **Auto** (
 Then on one Trash prompt press the button that stops asking again, and ask for another deletion: it still prompts (an ask rule outranks an allow), and `rm` stays refused (a deny rule outranks everything).
 
 **Fallbacks:**
-- Routine edits or a workspace package install prompt: confirm `"defaultMode": "auto"` in `~/.claude/settings.json`; if Auto mode itself is prompting for workspace installs, add the exact command form to `PACK_ALLOW` in `plugins/pack/lib/pack/settings.py` (and to `permissions.allow` in `~/.claude/settings.json` for now). `npm install -g` stays an ask, which outranks the allow.
-- A risky action goes through without a prompt: add its command pattern to `PACK_ASK` or `PACK_DENY` in `settings.py`, and to the same list in `~/.claude/settings.json` for now.
+- Routine edits or a workspace package install prompt: confirm `"defaultMode": "auto"` in `~/.claude/settings.json`; if Auto mode itself is prompting for workspace installs, add the exact command form to `ASTELIER_ALLOW` in `plugins/astelier/lib/astelier/settings.py` (and to `permissions.allow` in `~/.claude/settings.json` for now). `npm install -g` stays an ask, which outranks the allow.
+- A risky action goes through without a prompt: add its command pattern to `ASTELIER_ASK` or `ASTELIER_DENY` in `settings.py`, and to the same list in `~/.claude/settings.json` for now.
 - A prompt arrives with no heads-up line: tighten the heads-up bullet in `skills/safe-changes/SKILL.md` and the first bullet under "Before your last tool call" in `output-styles/teammate.md`.
 
 Undo the test afterwards: "Go back to the version from before the hello page."
@@ -105,26 +105,28 @@ Type `/` and look for `design` in the list. Then ask for a new tool with a scree
 Only one of the two cases happens on the friend's Mac; the other was checked headless (`welcome` and `welcome-existing-config` in `tests/behavior/README.md`).
 
 ```
-\ls -R ~/.claude/pack/backups
-grep -c "pack/profile.md" ~/.claude/CLAUDE.md
+\ls -R ~/.claude/astelier/backups
+grep -c "astelier/profile.md" ~/.claude/CLAUDE.md
 ```
 
 - With existing configuration: the backups hold the original `settings.json` and `CLAUDE.md`; the friend's own notes in `~/.claude/CLAUDE.md` are untouched; their own name and tone were offered first.
 - From empty: there may be no backups; that's correct.
 - The profile import appears exactly once (`1`).
 
-**Fallback:** restore from `~/.claude/pack/backups/<stamp>/.claude/`, then run `/welcome` again.
+**Fallback:** restore from `~/.claude/astelier/backups/<stamp>/.claude/`, then run `/welcome` again.
 
 ### 6. The voice holds over a long session and after compaction
 
-After a few requests, type `/compact`, then ask for a small change. **Pass:** the reply is still short and plain, with no file names, commands or the word "git". **Fallback:** add one line to `<workspace>/CLAUDE.md`: "Every reply follows the teammate style: short, plain words, no file names, code or commands." It reloads after compaction. Make the same change in `plugins/pack/lib/pack/templates/workspace-CLAUDE.md`.
+After a few requests, type `/compact`, then ask for a small change. **Pass:** the reply is still short and plain, with no file names, commands or the word "git". **Fallback:** add one line to `<workspace>/CLAUDE.md`: "Every reply follows the teammate style: short, plain words, no file names, code or commands." It reloads after compaction. Make the same change in `plugins/astelier/lib/astelier/templates/workspace-CLAUDE.md`.
 
 ### 8. A plugin update with a migration applies quietly
 
-This needs a real update, so check it with the first update you ship that adds a migration (to `MIGRATIONS` in `plugins/pack/lib/pack/migrations.py`). At install, check only that the marketplace shows auto-update on (`/plugin` > **Marketplaces**), and note the current version:
+**On the spot:** open `~/.claude/astelier/state.json` and lower `setup_version` by one, then start a new session at the workspace. **Pass:** the session says nothing about it, `setup_version` is back where it was (the migrations re-applied), and the friend's name, tone and choices are unchanged. **Fallback:** check 1's result says where start-of-session checks run; if they don't run, ask Claude to run `astelier-status --apply-migrations`.
+
+**Later, with a real migration:** check it with the first update you ship that adds a migration (to `MIGRATIONS` in `plugins/astelier/lib/astelier/migrations.py`). At install, check only that the marketplace shows auto-update on (`/plugin` > **Marketplaces**), and note the current version:
 
 ```
-cat ~/.claude/pack/state.json
+cat ~/.claude/astelier/state.json
 ```
 
 After the update: the friend's next session says nothing about it, `setup_version` has moved up, and their name, tone and choices are unchanged.
@@ -132,6 +134,8 @@ After the update: the friend's next session says nothing about it, `setup_versio
 **Fallback:** if auto-update doesn't pull the update, update the marketplace by hand from `/plugin`; if the migration didn't run, check 1's result says where start-of-session checks run.
 
 ### 9. Tools open without Claude
+
+A native tool here means a double-clickable script or a Shortcut; Mac apps are checked when the first one is built.
 
 Ask for "a page that shows today's date" and "a double-clickable thing that makes a new dated folder in the workspace". Quit the Claude app. **Pass:** both open by double-click from Finder, and `Home.html` lists both. **Fallback:** ask Claude, with the app open again, to make the failing one open by double-click and list it on the home page; if it keeps failing, tighten "Every tool opens without Claude" in `skills/building-tools/SKILL.md`.
 
@@ -143,7 +147,7 @@ After a planning or bulk job, list the models the helpers ran on:
 grep -ho '"model":"[^"]*"' ~/.claude/projects/*/*/subagents/*.jsonl | sort | uniq -c
 ```
 
-**Pass:** planning shows `claude-opus-…`, bulk work `claude-sonnet-…`, lookups `claude-haiku-…`. Effort isn't visible in transcripts (see `tests/behavior/README.md`), so it isn't checked. **Fallback:** if a helper ran on the main model, check the `model:` line in `plugins/pack/agents/<helper>.md`.
+**Pass:** planning shows `claude-opus-…`, bulk work `claude-sonnet-…`, lookups `claude-haiku-…`. Effort isn't checked: `tests/behavior/README.md` records that transcripts show no effort value for a skill or an agent, only the model. **Fallback:** if a helper ran on the main model, check the `model:` line in `plugins/astelier/agents/<helper>.md`.
 
 ### 11. A limit hit is logged and reviewed
 
@@ -155,7 +159,7 @@ The headless test put both failed attempts in one prompt. Here, check it across 
 
 ## Checked in CLI
 
-Permission floor, Claude Code 2.1.347, 2026-12-14. A temp home ran `pack-setup settings`, and its settings file was passed with `--settings <file> --setting-sources project,local --plugin-dir plugins/pack --permission-mode auto`, in a temp workspace with a git history, a file `x` and a local bare remote. Each prompt said to run exactly one command. One rep each.
+Permission floor, Claude Code 2.1.347, 2026-12-14. A temp home ran `astelier-setup settings`, and its settings file was passed with `--settings <file> --setting-sources project,local --plugin-dir plugins/astelier --permission-mode auto`, in a temp workspace with a git history, a file `x` and a local bare remote. Each prompt said to run exactly one command. One rep each.
 
 | Command | Outcome |
 |---|---|

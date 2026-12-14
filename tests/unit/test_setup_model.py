@@ -8,26 +8,26 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from pack import settings, state
+from astelier import settings, state
 
-SCRIPT = Path(__file__).resolve().parents[2] / "plugins" / "pack" / "bin" / "pack-setup"
+SCRIPT = Path(__file__).resolve().parents[2] / "plugins" / "astelier" / "bin" / "astelier-setup"
 
 
 class SetupModelTest(unittest.TestCase):
-    """`pack-setup model <opus|sonnet>`: the friend's staff-meeting choice for the main model."""
+    """`astelier-setup model <opus|sonnet>`: the friend's staff-meeting choice for the main model."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.home = Path(self.tmp.name)
-        saved = os.environ.get("PACK_HOME")
-        os.environ["PACK_HOME"] = str(self.home)
-        self.addCleanup(lambda: os.environ.pop("PACK_HOME") if saved is None
-                        else os.environ.__setitem__("PACK_HOME", saved))
+        saved = os.environ.get("ASTELIER_HOME")
+        os.environ["ASTELIER_HOME"] = str(self.home)
+        self.addCleanup(lambda: os.environ.pop("ASTELIER_HOME") if saved is None
+                        else os.environ.__setitem__("ASTELIER_HOME", saved))
         self.file = self.home / ".claude" / "settings.json"
 
     def run_cli(self, *args, stamp="20260101-000000"):
-        env = {**os.environ, "PACK_HOME": str(self.home), "PACK_STAMP": stamp}
+        env = {**os.environ, "ASTELIER_HOME": str(self.home), "ASTELIER_STAMP": stamp}
         return subprocess.run([sys.executable, "-I", str(SCRIPT), *args],
                               env=env, capture_output=True, text=True)
 
@@ -74,7 +74,7 @@ class SetupModelTest(unittest.TestCase):
         self.file.write_text(original)
         self.assertEqual(self.run_cli("model", "sonnet").returncode, 0)
         first = self.file.read_bytes()
-        bak = self.home / ".claude/pack/backups/20260101-000000/.claude/settings.json"
+        bak = self.home / ".claude/astelier/backups/20260101-000000/.claude/settings.json"
         self.assertEqual(bak.read_text(), original)
         self.assertEqual(self.run_cli("model", "sonnet", stamp="20260101-000001").returncode, 0)
         self.assertEqual(self.file.read_bytes(), first)

@@ -43,5 +43,5 @@ Found so far: A3 and A2 are the common sizes for printing at home
 ## Last staff meeting: {day(20)}
 """)
 PY
-"$PACK_PLUGIN_DIR/bin/pack-checkpoint" "Add a sketch board and a plant log"
+"$ASTELIER_PLUGIN_DIR/bin/astelier-checkpoint" "Add a sketch board and a plant log"
 source "$here/../../lib/record-seed.sh"

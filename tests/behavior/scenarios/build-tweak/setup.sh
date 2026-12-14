@@ -28,5 +28,5 @@ s = open(p, encoding="utf-8").read()
 s = s.replace("<!-- tools:end -->", '<li><a href="plant-log/index.html">Plant log</a>: what I did for each plant</li>\n<!-- tools:end -->')
 open(p, "w", encoding="utf-8").write(s)
 PY
-"$PACK_PLUGIN_DIR/bin/pack-checkpoint" "Add a plant log"
+"$ASTELIER_PLUGIN_DIR/bin/astelier-checkpoint" "Add a plant log"
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/record-seed.sh"

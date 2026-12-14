@@ -29,4 +29,4 @@ s = open(p, encoding="utf-8").read()
 s = s.replace("<!-- tools:end -->", '<li><a href="lamp-parts/index.html">Lamp parts</a>: parts and costs for the lamp build</li>\n<!-- tools:end -->')
 open(p, "w", encoding="utf-8").write(s)
 PY
-"$PACK_PLUGIN_DIR/bin/pack-checkpoint" "Add a lamp parts list"
+"$ASTELIER_PLUGIN_DIR/bin/astelier-checkpoint" "Add a lamp parts list"

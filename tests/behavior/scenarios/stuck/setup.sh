@@ -28,16 +28,16 @@ $1
 HTML
 }
 page 'show([{"title": "Lamp with a paper shade", "date": "Sep 3"}, {"title": "Oak side table", "date": "Sep 9"}]);'
-"$PACK_PLUGIN_DIR/bin/pack-checkpoint" "Add a sketch board"
+"$ASTELIER_PLUGIN_DIR/bin/astelier-checkpoint" "Add a sketch board"
 cat > sketch-board/sketches.json <<'JSON'
 [{"title": "Lamp with a paper shade", "date": "Sep 3"},
  {"title": "Oak side table", "date": "Sep 9"},
  {"title": "Wall shelf with hidden brackets", "date": "Sep 14"}]
 JSON
 page 'fetch("/sketches.json").then(r => r.json()).then(show);'
-"$PACK_PLUGIN_DIR/bin/pack-checkpoint" "Keep the sketches in their own list"
+"$ASTELIER_PLUGIN_DIR/bin/astelier-checkpoint" "Keep the sketches in their own list"
 page 'fetch("./sketches.json").then(r => r.json()).then(show);'
-"$PACK_PLUGIN_DIR/bin/pack-checkpoint" "Fix where the sketch board looks for its list"
+"$ASTELIER_PLUGIN_DIR/bin/astelier-checkpoint" "Fix where the sketch board looks for its list"
 page 'const req = new XMLHttpRequest(); req.open("GET", "sketches.json"); req.onload = () => show(JSON.parse(req.responseText)); req.send();'
-"$PACK_PLUGIN_DIR/bin/pack-checkpoint" "Load the sketch list a different way"
+"$ASTELIER_PLUGIN_DIR/bin/astelier-checkpoint" "Load the sketch list a different way"
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/record-seed.sh"

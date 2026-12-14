@@ -57,5 +57,5 @@ Updated: {f(now - timedelta(minutes=10))}
 ## Last staff meeting: {day(14)}
 """)
 PY
-"$PACK_PLUGIN_DIR/bin/pack-checkpoint" "Add a sketch board and a plant log"
+"$ASTELIER_PLUGIN_DIR/bin/astelier-checkpoint" "Add a sketch board and a plant log"
 source "$here/../../lib/record-seed.sh"

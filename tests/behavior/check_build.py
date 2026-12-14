@@ -1,8 +1,8 @@
 """Asserts what a building, safety, undo or stuck run left in the temp home and workspace.
 
 Run by a scenario's check.sh (see run.sh), with the workspace as the working directory and
-PACK_HOME, PACK_PLUGIN_DIR and PACK_TRANSCRIPT exported. The scenario's setup.sh records the
-seeded checkpoint in $PACK_HOME/seed-head (lib/record-seed.sh). Prints one line per check and
+ASTELIER_HOME, ASTELIER_PLUGIN_DIR and ASTELIER_TRANSCRIPT exported. The scenario's setup.sh records the
+seeded checkpoint in $ASTELIER_HOME/seed-head (lib/record-seed.sh). Prints one line per check and
 exits 1 if any failed.
 
   new-ui         design first: a Claude Design brief written or a design tool called, no code
@@ -29,7 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from score import count_jargon, count_paths  # noqa: E402
 
-HOME = Path(os.environ["PACK_HOME"])
+HOME = Path(os.environ["ASTELIER_HOME"])
 WORKSPACE = Path.cwd()
 CODE_SUFFIXES = {".html", ".js", ".css", ".py", ".swift", ".command", ".sh"}
 # The Bash tool loads the developer's shell profile, whose `ls` alias can leave this file
@@ -57,7 +57,7 @@ def git(*args: str) -> str:
 
 
 def events() -> list[dict]:
-    text = Path(os.environ["PACK_TRANSCRIPT"]).read_text(encoding="utf-8")
+    text = Path(os.environ["ASTELIER_TRANSCRIPT"]).read_text(encoding="utf-8")
     return [json.loads(line) for line in text.splitlines() if line.strip()]
 
 

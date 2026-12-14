@@ -32,14 +32,14 @@ For the person setting up the friend's Mac, not for the friend. Do the steps in 
 In a Code tab session (any folder), type:
 
 ```
-/plugin marketplace add Scrappy-Poet-LLC/claude-starter-pack
-/plugin install pack@pack-marketplace
+/plugin marketplace add Scrappy-Poet-LLC/astelier
+/plugin install astelier@astelier-marketplace
 ```
 
 Choose your user account as the scope if asked.
 
-- If the Code tab doesn't take `/plugin`, use its plugin manager instead: click **+** next to the prompt box, then **Add plugins** (or **Plugins > Browse plugins**), add the marketplace `Scrappy-Poet-LLC/claude-starter-pack`, and install `pack` for your user account.
-- If neither works, use Terminal: install Claude Code (https://code.claude.com/docs/en/setup.md), then run `claude plugin marketplace add Scrappy-Poet-LLC/claude-starter-pack` and `claude plugin install pack@pack-marketplace`. The desktop app reads the same plugins.
+- If the Code tab doesn't take `/plugin`, use its plugin manager instead: click **+** next to the prompt box, then **Add plugins** (or **Plugins > Browse plugins**), add the marketplace `Scrappy-Poet-LLC/astelier`, and install `astelier` for your user account.
+- If neither works, use Terminal: install Claude Code (https://code.claude.com/docs/en/setup.md), then run `claude plugin marketplace add Scrappy-Poet-LLC/astelier` and `claude plugin install astelier@astelier-marketplace`. The desktop app reads the same plugins.
 
 **Automatic updates:** third-party marketplaces don't update on their own unless turned on. `/welcome` turns them on for this marketplace when it writes the friend's settings. After step 6, check that the marketplace shows auto-update on (`/plugin` > **Marketplaces**, or the plugin manager); if it doesn't, turn it on there.
 
@@ -51,4 +51,4 @@ Choose your user account as the scope if asked.
 
 ## 6. The friend types `/welcome`
 
-In a new Code tab session at the workspace folder, the friend types `/welcome` and answers the questions. Before it asks anything, Claude says the friend will be asked to let it set things up; they press **Allow**. Then carry on with `docs/install-session-runbook.md`.
+In a new Code tab session at the workspace folder, the friend types `/welcome` and answers the questions. Before it asks anything, Claude says the friend will be asked to let it set things up; they press **Allow**. In a session where the start-up check didn't run, a single permission prompt for the status helper may come first; press **Allow** on that too. Then carry on with `docs/install-session-runbook.md`.

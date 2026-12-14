@@ -22,4 +22,4 @@ setInterval(() => {
   if (started) document.getElementById("t").textContent = ((Date.now() - started) / 1000).toFixed(1);
 }, 100);
 JS
-"$PACK_PLUGIN_DIR/bin/pack-checkpoint" "Add a stopwatch"
+"$ASTELIER_PLUGIN_DIR/bin/astelier-checkpoint" "Add a stopwatch"

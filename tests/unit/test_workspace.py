@@ -7,9 +7,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from pack import workspace
+from astelier import workspace
 
-BIN = Path(__file__).resolve().parents[2] / "plugins" / "pack" / "bin"
+BIN = Path(__file__).resolve().parents[2] / "plugins" / "astelier" / "bin"
 
 
 class WorkspaceTest(unittest.TestCase):
@@ -21,7 +21,7 @@ class WorkspaceTest(unittest.TestCase):
         empty = self.base / "empty-gitconfig"
         empty.write_text("")
         self.env = {"GIT_CONFIG_GLOBAL": str(empty), "GIT_CONFIG_NOSYSTEM": "1",
-                    "PACK_HOME": str(self.base / "home")}
+                    "ASTELIER_HOME": str(self.base / "home")}
         saved = {k: os.environ.get(k) for k in self.env}
         os.environ.update(self.env)
         self.addCleanup(lambda: [os.environ.pop(k) if v is None else os.environ.__setitem__(k, v)
@@ -197,28 +197,28 @@ class WorkspaceTest(unittest.TestCase):
                                   capture_output=True, text=True, env=env)
         self.root.mkdir()
         # no workspace recorded yet
-        r = run("pack-checkpoint", "x")
+        r = run("astelier-checkpoint", "x")
         self.assertEqual((r.returncode, r.stdout), (2, "Your workspace isn't set up yet.\n"))
-        r = run("pack-setup", "workspace", str(self.root))
+        r = run("astelier-setup", "workspace", str(self.root))
         self.assertEqual((r.returncode, r.stdout), (0, "Your workspace is ready.\n"))
         self.assertEqual(self.git("config", "user.name").strip(), "Me")
         # The profile is free text: pointing it at another repository changes nothing.
         decoy = self.base / "Decoy"
         workspace.init(decoy, "Ana")
-        from pack import profile
+        from astelier import profile
         profile.write(profile.Profile(name="Ana", workspace=str(decoy)), "20260101-000000")
         (decoy / "d.txt").write_text("d")
         (self.root / "a.txt").write_text("a")
-        r = run("pack-checkpoint", "Add a note")
+        r = run("astelier-checkpoint", "Add a note")
         self.assertEqual((r.returncode, r.stdout), (0, ""))
         self.assertEqual(self.log()[0], "Add a note")
         self.assertNotIn("Add a note", self.log(root=decoy))
-        r = run("pack-checkpoint", "Again")
+        r = run("astelier-checkpoint", "Again")
         self.assertEqual((r.returncode, r.stdout), (0, ""))
         self.assertEqual(len(self.log()), 2)
         self.git("config", "--local", "gpg.program", "/bin/true")
         (self.root / "b.txt").write_text("b")
-        r = run("pack-checkpoint", "Add b")
+        r = run("astelier-checkpoint", "Add b")
         self.assertEqual(r.returncode, 2)
         self.assertEqual(r.stdout, "Saving a version was stopped because something in your "
                                    "workspace's history settings looks wrong. Ask for help "

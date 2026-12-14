@@ -8,9 +8,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from pack import show
+from astelier import show
 
-BIN = Path(__file__).resolve().parents[2] / "plugins" / "pack" / "bin"
+BIN = Path(__file__).resolve().parents[2] / "plugins" / "astelier" / "bin"
 
 
 class ShowTest(unittest.TestCase):
@@ -124,14 +124,14 @@ class ShowTest(unittest.TestCase):
 class ShowCliTest(unittest.TestCase):
     def test_refuses_without_a_workspace_and_opens_nothing(self):
         with tempfile.TemporaryDirectory() as home:
-            r = subprocess.run([sys.executable, "-I", str(BIN / "pack-show"), "x.html"],
+            r = subprocess.run([sys.executable, "-I", str(BIN / "astelier-show"), "x.html"],
                                capture_output=True, text=True,
-                               env={**os.environ, "PACK_HOME": home})
+                               env={**os.environ, "ASTELIER_HOME": home})
         self.assertEqual(r.returncode, 2)
         self.assertEqual(r.stdout.strip(), "Your workspace isn't set up yet.")
 
     def test_rejects_flags_other_than_edit(self):
-        r = subprocess.run([sys.executable, "-I", str(BIN / "pack-show"), "-a", "Terminal"],
+        r = subprocess.run([sys.executable, "-I", str(BIN / "astelier-show"), "-a", "Terminal"],
                            capture_output=True, text=True)
         self.assertEqual(r.returncode, 2)
 

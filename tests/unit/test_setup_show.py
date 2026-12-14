@@ -7,9 +7,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from pack import NAME, profile
+from astelier import NAME, profile
 
-SCRIPT = Path(__file__).resolve().parents[2] / "plugins" / "pack" / "bin" / "pack-setup"
+SCRIPT = Path(__file__).resolve().parents[2] / "plugins" / "astelier" / "bin" / "astelier-setup"
 
 
 class SetupShowTest(unittest.TestCase):
@@ -17,16 +17,16 @@ class SetupShowTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.home = Path(self.tmp.name).resolve()
-        saved = os.environ.get("PACK_HOME")
-        os.environ["PACK_HOME"] = str(self.home)
-        self.addCleanup(lambda: os.environ.pop("PACK_HOME") if saved is None
-                        else os.environ.__setitem__("PACK_HOME", saved))
+        saved = os.environ.get("ASTELIER_HOME")
+        os.environ["ASTELIER_HOME"] = str(self.home)
+        self.addCleanup(lambda: os.environ.pop("ASTELIER_HOME") if saved is None
+                        else os.environ.__setitem__("ASTELIER_HOME", saved))
         self.claude_md = self.home / ".claude" / "CLAUDE.md"
         self.folder = self.home / "Ana's Tools Café"
         self.folder.mkdir()
 
     def show(self, cwd=None):
-        env = dict(os.environ, PACK_HOME=str(self.home))
+        env = dict(os.environ, ASTELIER_HOME=str(self.home))
         return subprocess.run([sys.executable, "-I", str(SCRIPT), "show"], capture_output=True,
                               text=True, env=env, cwd=str(cwd or self.folder))
 
@@ -45,7 +45,7 @@ class SetupShowTest(unittest.TestCase):
         # The pack's own import block isn't the friend's notes.
         self.assertIn("No notes of their own for Claude.\n", r.stdout)
 
-    def test_own_notes_shown_without_pack_block(self):
+    def test_own_notes_shown_without_astelier_block(self):
         self.claude_md.parent.mkdir(parents=True)
         self.claude_md.write_text("Call me Sam. Be formal.\n")
         profile.write(profile.Profile(name="Sam"), "20260101-000000")

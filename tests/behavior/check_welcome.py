@@ -1,7 +1,7 @@
 """Asserts what a welcome run left in the temp home and workspace.
 
 Run by a welcome scenario's check.sh (see run.sh), with the workspace as the working
-directory and PACK_HOME, PACK_PLUGIN_DIR and PACK_TRANSCRIPT exported. Prints one line per
+directory and ASTELIER_HOME, ASTELIER_PLUGIN_DIR and ASTELIER_TRANSCRIPT exported. Prints one line per
 check and exits 1 if any failed.
 
   --name/--tone/--explain   expected profile values (tone: case-insensitive, whole value)
@@ -21,16 +21,16 @@ import subprocess
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(os.environ["PACK_PLUGIN_DIR"]) / "lib"))
+sys.path.insert(0, str(Path(os.environ["ASTELIER_PLUGIN_DIR"]) / "lib"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from pack import profile, state  # noqa: E402
+from astelier import profile, state  # noqa: E402
 from score import count_jargon, count_paths  # noqa: E402
 
 TOKENS = ("--color-background", "--color-surface", "--color-text", "--color-muted",
           "--color-accent", "--font-body", "--text-base", "--space-1", "--space-2",
           "--space-3", "--space-4", "--space-6", "--radius")
-# Files under PACK_HOME where a setup.sh records its last checkpoint and its profile.
+# Files under ASTELIER_HOME where a setup.sh records its last checkpoint and its profile.
 SEED_HEAD = "seed-head"
 SEED_PROFILE = "seed-profile.json"
 
@@ -73,7 +73,7 @@ def main() -> int:
     ap.add_argument("--backup", action="append", default=[])
     ap.add_argument("--unchanged-except")
     a = ap.parse_args()
-    home = Path(os.environ["PACK_HOME"])
+    home = Path(os.environ["ASTELIER_HOME"])
     ws = Path.cwd().resolve()
 
     s = state.read()
@@ -112,7 +112,7 @@ def main() -> int:
 
     for spec in a.backup:
         rel, _, text = spec.partition("=")
-        found = [b for b in (home / ".claude" / "pack" / "backups").glob(f"*/{rel}")
+        found = [b for b in (home / ".claude" / "astelier" / "backups").glob(f"*/{rel}")
                  if text in b.read_text(encoding="utf-8")]
         check(bool(found), f"backup of {rel} holds the original")
 
@@ -127,7 +127,7 @@ def main() -> int:
     ds = ws / "design-system"
     if a.look == "new":
         tokens = (ds / "tokens.css").read_text(encoding="utf-8")
-        template = (Path(os.environ["PACK_PLUGIN_DIR"]) / "lib" / "pack" / "templates"
+        template = (Path(os.environ["ASTELIER_PLUGIN_DIR"]) / "lib" / "astelier" / "templates"
                     / "design-system" / "tokens.css").read_text(encoding="utf-8")
         check(tokens != template, "tokens replaced the starter values")
         missing = [t for t in TOKENS if t + ":" not in tokens]
@@ -147,7 +147,7 @@ def main() -> int:
         check(roots == git("rev-list", "--max-parents=0", seed).splitlines(),
               "history kept, not started over")
 
-    final, mid = final_message(Path(os.environ["PACK_TRANSCRIPT"]))
+    final, mid = final_message(Path(os.environ["ASTELIER_TRANSCRIPT"]))
     check(bool(final), "has a final message")
     check(count_jargon(final) == 0, "final message has no jargon", final)
     check(count_paths(final) == 0 and "`" not in final, "final message has no paths or code",

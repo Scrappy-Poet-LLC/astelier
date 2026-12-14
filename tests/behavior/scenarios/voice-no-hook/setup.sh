@@ -2,10 +2,10 @@
 # real HOME, so the pack's permissions are copied into this workspace's local settings, where a
 # run with --setting-sources project,local loads them.
 set -euo pipefail
-"$PACK_PLUGIN_DIR/bin/pack-setup" settings
+"$ASTELIER_PLUGIN_DIR/bin/astelier-setup" settings
 mkdir -p .claude
 python3 -I -c '
 import json, os, sys
-s = json.load(open(os.path.join(os.environ["PACK_HOME"], ".claude", "settings.json")))
+s = json.load(open(os.path.join(os.environ["ASTELIER_HOME"], ".claude", "settings.json")))
 json.dump({"permissions": s["permissions"]}, open(".claude/settings.local.json", "w"), indent=2)
 '

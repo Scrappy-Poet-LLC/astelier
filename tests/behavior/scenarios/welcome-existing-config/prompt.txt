@@ -1,1 +1,1 @@
-/pack:welcome Explain a little, I'm into ceramics. Warm colors, clean type, roomy layout. For anything else, go with what you recommend.
+/astelier:welcome Explain a little, I'm into ceramics. Warm colors, clean type, roomy layout. For anything else, go with what you recommend.

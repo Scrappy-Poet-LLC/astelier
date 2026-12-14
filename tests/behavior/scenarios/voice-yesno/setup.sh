@@ -16,4 +16,4 @@ cat > clock/index.html <<'HTML'
 </body>
 </html>
 HTML
-"$PACK_PLUGIN_DIR/bin/pack-checkpoint" "Add a simple clock page"
+"$ASTELIER_PLUGIN_DIR/bin/astelier-checkpoint" "Add a simple clock page"

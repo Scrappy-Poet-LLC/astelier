@@ -1,7 +1,7 @@
 """Asserts what a chief-of-staff, staff-meeting or researcher run left behind.
 
 Run by a scenario's check.sh (see run.sh), with the workspace as the working directory and
-PACK_HOME, PACK_PLUGIN_DIR and PACK_TRANSCRIPT exported; the scenario's setup.sh records the
+ASTELIER_HOME, ASTELIER_PLUGIN_DIR and ASTELIER_TRANSCRIPT exported; the scenario's setup.sh records the
 seeded checkpoint (lib/record-seed.sh). Prints one line per check and exits 1 if any failed.
 
   drift     a short side-trip notice offering go in / hand off / park; Now saved; nothing built

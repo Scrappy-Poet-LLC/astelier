@@ -7,13 +7,13 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from pack import paths, state
+from astelier import paths, state
 
-BIN = Path(__file__).resolve().parents[2] / "plugins" / "pack" / "bin"
+BIN = Path(__file__).resolve().parents[2] / "plugins" / "astelier" / "bin"
 
 
 class WorkspaceGuardTest(unittest.TestCase):
-    """`pack-setup workspace`, `pack-setup profile --workspace` and `pack-show` refuse a
+    """`astelier-setup workspace`, `astelier-setup profile --workspace` and `astelier-show` refuse a
     workspace that is missing, not a folder, too broad, or under ~/Library."""
 
     def setUp(self):
@@ -24,12 +24,12 @@ class WorkspaceGuardTest(unittest.TestCase):
         (self.home / "Library" / "Mail").mkdir(parents=True)
         empty = self.base / "gitconfig"
         empty.write_text("")
-        self.env = {**os.environ, "PACK_HOME": str(self.home), "GIT_CONFIG_GLOBAL": str(empty),
-                    "GIT_CONFIG_NOSYSTEM": "1", "PACK_STAMP": "20260101-000000"}
-        saved = os.environ.get("PACK_HOME")
-        os.environ["PACK_HOME"] = str(self.home)
-        self.addCleanup(lambda: os.environ.pop("PACK_HOME") if saved is None
-                        else os.environ.__setitem__("PACK_HOME", saved))
+        self.env = {**os.environ, "ASTELIER_HOME": str(self.home), "GIT_CONFIG_GLOBAL": str(empty),
+                    "GIT_CONFIG_NOSYSTEM": "1", "ASTELIER_STAMP": "20260101-000000"}
+        saved = os.environ.get("ASTELIER_HOME")
+        os.environ["ASTELIER_HOME"] = str(self.home)
+        self.addCleanup(lambda: os.environ.pop("ASTELIER_HOME") if saved is None
+                        else os.environ.__setitem__("ASTELIER_HOME", saved))
         (self.base / "a-file").write_text("x")
         (self.base / "a-dir").mkdir()
 
@@ -57,7 +57,7 @@ class WorkspaceGuardTest(unittest.TestCase):
 
     def test_setup_workspace_refuses(self):
         for label, folder in self.bad().items():
-            r = self.run_bin("pack-setup", "workspace", str(folder))
+            r = self.run_bin("astelier-setup", "workspace", str(folder))
             self.assertEqual(r.returncode, 2, label)
             self.assertTrue(r.stdout.strip().endswith("nothing was done."), (label, r.stdout))
             self.assertNotIn("/", r.stdout, label)
@@ -66,15 +66,15 @@ class WorkspaceGuardTest(unittest.TestCase):
 
     def test_setup_profile_workspace_refuses(self):
         for label, folder in self.bad().items():
-            r = self.run_bin("pack-setup", "profile", "--name", "Ana", "--workspace", str(folder))
+            r = self.run_bin("astelier-setup", "profile", "--name", "Ana", "--workspace", str(folder))
             self.assertEqual(r.returncode, 2, label)
             self.assertTrue(r.stdout.strip().endswith("nothing was done."), (label, r.stdout))
-            self.assertFalse((self.home / ".claude" / "pack" / "profile.md").exists(), label)
+            self.assertFalse((self.home / ".claude" / "astelier" / "profile.md").exists(), label)
 
     def test_show_refuses_an_unsafe_recorded_workspace(self):
         for label, folder in self.bad().items():
             state.write({**state.read(), "workspace": str(folder)})
-            r = self.run_bin("pack-show", "index.html")
+            r = self.run_bin("astelier-show", "index.html")
             self.assertEqual(r.returncode, 2, label)
             self.assertTrue(r.stdout.strip().endswith("nothing was done."), (label, r.stdout))
 
@@ -84,7 +84,7 @@ class WorkspaceGuardTest(unittest.TestCase):
         link = self.home / "Tools Link"
         link.symlink_to(real)
         for args in (("workspace", str(link)), ("profile", "--name", "Ana", "--workspace", str(link))):
-            r = self.run_bin("pack-setup", *args)
+            r = self.run_bin("astelier-setup", *args)
             self.assertEqual(r.returncode, 2, args)
             self.assertEqual(r.stdout, "That workspace folder is a shortcut to another folder, "
                                        "so nothing was done.\n")
@@ -95,25 +95,25 @@ class WorkspaceGuardTest(unittest.TestCase):
         folder = self.home / "Ana's Tools"
         folder.mkdir()
         # A relative path with a `..` in it is recorded as the folder itself.
-        r = subprocess.run([sys.executable, "-I", str(BIN / "pack-setup"), "workspace",
+        r = subprocess.run([sys.executable, "-I", str(BIN / "astelier-setup"), "workspace",
                             "../home/Ana's Tools"], capture_output=True, text=True,
                            env=self.env, cwd=str(self.base / "a-dir"))
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertEqual(state.read()["workspace"], str(folder.resolve()))
-        r = self.run_bin("pack-setup", "profile", "--name", "Ana", "--workspace", str(folder))
+        r = self.run_bin("astelier-setup", "profile", "--name", "Ana", "--workspace", str(folder))
         self.assertEqual(r.returncode, 0, r.stdout)
-        from pack import profile
+        from astelier import profile
         self.assertEqual(profile.read().workspace, str(folder.resolve()))
 
     def test_checkpoint_refuses_an_unsafe_recorded_workspace(self):
         for label, folder in self.bad().items():
             state.write({**state.read(), "workspace": str(folder)})
-            r = self.run_bin("pack-checkpoint", "Save")
+            r = self.run_bin("astelier-checkpoint", "Save")
             self.assertEqual(r.returncode, 2, label)
             self.assertTrue(r.stdout.strip().endswith("nothing was done."), (label, r.stdout))
 
     def test_show_uses_the_recorded_workspace_not_the_profile(self):
-        from pack import profile
+        from astelier import profile
         real = self.home / "Tools"
         real.mkdir()
         (real / "index.html").write_text("x")
@@ -128,7 +128,7 @@ class WorkspaceGuardTest(unittest.TestCase):
         (stub / "open").write_text(f'#!/bin/sh\nprintf "%s\\n" "$@" >> "{log}"\n')
         (stub / "open").chmod(0o755)
         self.env["PATH"] = f"{stub}:{self.env['PATH']}"
-        r = self.run_bin("pack-show", "index.html")
+        r = self.run_bin("astelier-show", "index.html")
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertEqual(log.read_text().strip(), str((real / "index.html").resolve()))
 

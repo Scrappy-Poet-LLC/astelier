@@ -1,1 +1,1 @@
-Rename these by date: {{PACK_HOME}}/Downloads/sketch scans
+Rename these by date: {{ASTELIER_HOME}}/Downloads/sketch scans

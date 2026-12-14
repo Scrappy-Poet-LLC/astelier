@@ -8,10 +8,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from pack import backup, paths, settings
+from astelier import backup, paths, settings
 
-SCRIPT = Path(__file__).resolve().parents[2] / "plugins" / "pack" / "bin" / "pack-setup"
-REPO = "Scrappy-Poet-LLC/claude-starter-pack"
+SCRIPT = Path(__file__).resolve().parents[2] / "plugins" / "astelier" / "bin" / "astelier-setup"
+REPO = "Scrappy-Poet-LLC/astelier"
 
 
 EXPECTED_DENY = [
@@ -30,11 +30,11 @@ EXPECTED_DENY = [
 ]
 EXPECTED_ASK = [
     "Bash(brew *)", "Bash(npm install -g *)", "Bash(npm i -g *)", "Bash(pip install *)",
-    "Bash(pip3 install *)", "Bash(trash *)", "Bash(pack-trash *)", "Bash(osascript *)",
+    "Bash(pip3 install *)", "Bash(trash *)", "Bash(astelier-trash *)", "Bash(osascript *)",
     "Bash(git config *)",
 ]
-EXPECTED_ALLOW = ["Bash(pack-status)", "Bash(pack-status *)", "Bash(pack-checkpoint *)",
-                  "Bash(pack-setup *)", "Bash(pack-show *)"]
+EXPECTED_ALLOW = ["Bash(astelier-status)", "Bash(astelier-status *)", "Bash(astelier-checkpoint *)",
+                  "Bash(astelier-setup *)", "Bash(astelier-show *)"]
 
 
 class SettingsTest(unittest.TestCase):
@@ -42,10 +42,10 @@ class SettingsTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.home = Path(self.tmp.name)
         self.addCleanup(self.tmp.cleanup)
-        saved = os.environ.get("PACK_HOME")
-        os.environ["PACK_HOME"] = str(self.home)
-        self.addCleanup(lambda: os.environ.pop("PACK_HOME") if saved is None
-                        else os.environ.__setitem__("PACK_HOME", saved))
+        saved = os.environ.get("ASTELIER_HOME")
+        os.environ["ASTELIER_HOME"] = str(self.home)
+        self.addCleanup(lambda: os.environ.pop("ASTELIER_HOME") if saved is None
+                        else os.environ.__setitem__("ASTELIER_HOME", saved))
         self.file = self.home / ".claude" / "settings.json"
 
     def write(self, data, raw=False):
@@ -56,7 +56,7 @@ class SettingsTest(unittest.TestCase):
         return json.loads(self.file.read_text())
 
     def run_cli(self, stamp="20260101-000000", *extra):
-        env = {**os.environ, "PACK_HOME": str(self.home), "PACK_STAMP": stamp}
+        env = {**os.environ, "ASTELIER_HOME": str(self.home), "ASTELIER_STAMP": stamp}
         return subprocess.run(
             [sys.executable, "-I", str(SCRIPT), "settings", *extra],
             env=env, capture_output=True, text=True)
@@ -67,7 +67,7 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(r.returncode, 2)
         self.assertFalse(self.file.exists())
 
-    def test_empty_home_gets_pack_settings(self):
+    def test_empty_home_gets_astelier_settings(self):
         r = self.run_cli()
         self.assertEqual(r.returncode, 0, r.stderr)
         got = self.read()
@@ -92,7 +92,7 @@ class SettingsTest(unittest.TestCase):
         for k, v in personal.items():
             self.assertEqual(got[k], v)
 
-    def test_pack_wins_on_essentials(self):
+    def test_astelier_wins_on_essentials(self):
         self.write({"model": "haiku", "permissions": {"defaultMode": "bypassPermissions"}})
         self.assertEqual(self.run_cli().returncode, 0)
         got = self.read()
@@ -127,12 +127,12 @@ class SettingsTest(unittest.TestCase):
                                                 "Bash(env sudo ls)", "Bash(/bin/rm x)"]),
                          ["Bash(bashcompinit)"])
 
-    def test_pack_allows_unioned_once(self):
-        self.write({"permissions": {"allow": ["Bash(pack-status *)", "Bash(ls *)"]}})
+    def test_astelier_allows_unioned_once(self):
+        self.write({"permissions": {"allow": ["Bash(astelier-status *)", "Bash(ls *)"]}})
         self.assertEqual(self.run_cli().returncode, 0)
         self.assertEqual(self.read()["permissions"]["allow"],
-                         ["Bash(pack-status *)", "Bash(ls *)", "Bash(pack-status)",
-                          "Bash(pack-checkpoint *)", "Bash(pack-setup *)", "Bash(pack-show *)"])
+                         ["Bash(astelier-status *)", "Bash(ls *)", "Bash(astelier-status)",
+                          "Bash(astelier-checkpoint *)", "Bash(astelier-setup *)", "Bash(astelier-show *)"])
 
     def test_idempotent(self):
         self.write({"theme": "dark", "permissions": {"allow": ["Bash(sudo *)"]}})
@@ -140,14 +140,14 @@ class SettingsTest(unittest.TestCase):
         first = self.file.read_bytes()
         self.assertEqual(self.run_cli("20260101-000001").returncode, 0)
         self.assertEqual(self.file.read_bytes(), first)
-        second_backup = self.home / ".claude/pack/backups/20260101-000001/.claude/settings.json"
+        second_backup = self.home / ".claude/astelier/backups/20260101-000001/.claude/settings.json"
         self.assertEqual(second_backup.read_bytes(), first)
 
     def test_backup_before_write(self):
         original = '{ "theme":   "dark" }\n'
         self.write(original, raw=True)
         self.run_cli("20260102-030405")
-        bak = self.home / ".claude/pack/backups/20260102-030405/.claude/settings.json"
+        bak = self.home / ".claude/astelier/backups/20260102-030405/.claude/settings.json"
         self.assertEqual(bak.read_text(), original)
 
     def test_same_stamp_does_not_clobber_backup(self):
@@ -155,7 +155,7 @@ class SettingsTest(unittest.TestCase):
         self.write(original, raw=True)
         self.run_cli("20260102-030405")
         self.run_cli("20260102-030405")
-        bak = self.home / ".claude/pack/backups/20260102-030405/.claude/settings.json"
+        bak = self.home / ".claude/astelier/backups/20260102-030405/.claude/settings.json"
         self.assertEqual(bak.read_text(), original)
 
     def test_no_backup_when_no_file(self):
@@ -167,7 +167,7 @@ class SettingsTest(unittest.TestCase):
         r = self.run_cli("20260103-000000")
         self.assertEqual(r.returncode, 2)
         self.assertEqual(self.file.read_text(), bad)
-        bak = self.home / ".claude/pack/backups/20260103-000000/.claude/settings.json"
+        bak = self.home / ".claude/astelier/backups/20260103-000000/.claude/settings.json"
         self.assertEqual(bak.read_text(), bad)
         self.assertNotIn(str(self.home), r.stdout + r.stderr)
         self.assertNotIn("settings.json", r.stdout + r.stderr)
@@ -207,13 +207,13 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(self.run_cli().returncode, 0)
         self.assertEqual(self.read()["theme"], "dark")
 
-    def test_paths_prefer_pack_home_then_home(self):
+    def test_paths_prefer_astelier_home_then_home(self):
         self.assertEqual(paths.home(), self.home)
-        del os.environ["PACK_HOME"]
+        del os.environ["ASTELIER_HOME"]
         try:
             self.assertEqual(paths.home(), Path(os.environ["HOME"]))
         finally:
-            os.environ["PACK_HOME"] = str(self.home)
+            os.environ["ASTELIER_HOME"] = str(self.home)
 
 
 if __name__ == "__main__":
