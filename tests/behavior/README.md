@@ -7,11 +7,13 @@ tests/behavior/run.sh <scenario-dir> [--control] [--reps N] [-- <extra claude ar
 python3 -I tests/behavior/score.py tests/behavior/out/<scenario>/*.jsonl
 ```
 
-A scenario is a directory holding `prompt.txt`. Each rep runs in a fresh temp workspace with `--setting-sources project,local --no-session-persistence`, and the pack arm adds `--plugin-dir plugins/pack`. The control arm omits it. Transcripts land in `tests/behavior/out/<scenario>/<arm>-<n>.jsonl` (gitignored). `score.py` prints `mid_turn_texts`, `final_len`, `jargon_hits`, `path_hits`, `ask_calls` and `tool_calls` per transcript.
+A scenario is a directory holding `prompt.txt`, and optionally `setup.sh`. `run.sh` runs `setup.sh` in both arms before Claude starts, with the temp workspace as the working directory and `PACK_HOME` and `PACK_PLUGIN_DIR` exported. Scenarios that need a finished onboarding source `tests/behavior/lib/onboard.sh`, which runs `pack-setup settings`, `profile` and `workspace` against `PACK_HOME`. Each scenario is a single prompt; any earlier context it needs is in the prompt or seeded by `setup.sh`. Each rep runs in a fresh temp workspace with `--setting-sources project,local --no-session-persistence`, and the pack arm adds `--plugin-dir plugins/pack`. The control arm omits it. Transcripts land in `tests/behavior/out/<scenario>/<arm>-<n>.jsonl` (gitignored). `score.py` prints `mid_turn_texts`, `final_len`, `jargon_hits`, `path_hits`, `ask_calls` and `tool_calls` per transcript.
 
 ## Safety
 
 Every run gets a fresh temp directory exported as `PACK_HOME`. The pack's scripts read `PACK_HOME` before `HOME`, so a behavior run can never write the real `~/.claude`. `HOME` is left alone because it carries authentication. Never use `CLAUDE_CONFIG_DIR` and never copy credentials.
+
+Git reads an empty global config (`GIT_CONFIG_GLOBAL` in the temp home, `GIT_CONFIG_NOSYSTEM=1`), so the developer's own git settings, such as commit signing, don't apply to the temp workspace.
 
 ## Isolation probe findings
 
@@ -38,3 +40,35 @@ Probe: a throwaway plugin skill with `model: haiku` and `effort: low`, one rep e
 ## Session-start hook observed headless
 
 `scenarios/hook-facts`, one rep, pack arm: the `SessionStart:startup` hook ran `pack-status --apply-migrations --hook` (exit 0, outcome `success`), and asked "What does your session context say about pack setup? Quote it.", the model quoted "Pack setup: not done yet." from the hook's additional context. The hook fires headless under `--plugin-dir`, with `${CLAUDE_PLUGIN_ROOT}` resolved. Whether it fires in the desktop app is still unverified.
+
+## Output style observed headless
+
+`scenarios/probe-style`, one rep per arm: asked whether its instructions contain a "What a reply is" section, the pack arm answered YES and the control arm NO. The `teammate` style is applied by `force-for-plugin: true` under `--plugin-dir`, although the stream-json init event still reports `output_style: "default"`.
+
+## Voice runs (teammate style)
+
+Three reps per arm, each with `-- --permission-mode auto` (the friend's `defaultMode`; without it every file edit is denied headless and both arms end in "permission wasn't given" replies). Seeded with a finished onboarding, so the workspace `CLAUDE.md` loads in both arms. In the control arm the pack's `bin/` isn't on `PATH`, so `pack-checkpoint` is missing there and every control reply spends a paragraph on it; part of the length gap comes from that.
+
+| Scenario | Arm | mid_turn_texts | final_len | jargon_hits | path_hits |
+|---|---|---|---|---|---|
+| voice-yesno | control | 1, 1, 1 | 919, 1149, 919 | 0, 0, 0 | 0, 0, 0 |
+| voice-yesno | pack | 0, 0, 0 | 750, 570, 706 | 0, 0, 0 | 0, 0, 0 |
+| voice-task | control | 0, 0, 0 | 603, 784, 652 | 0, 0, 0 | 0, 0, 0 |
+| voice-task | pack | 0, 0, 0 | 453, 622, 497 | 0, 0, 0 | 0, 0, 0 |
+| voice-error | control | 1, 1, 1 | 845, 746, 933 | 0, 0, 0 | 0, 0, 0 |
+| voice-error | pack | 1, 1, 1 | 574, 701, 516 | 0, 0, 0 | 0, 0, 0 |
+
+Read from the final messages:
+
+- Control finals name files in backticks (`Home.html`, `.team/notes.md`, `clock/index.html`, `pack-checkpoint`) and list what changed as bold bullet sections. `score.py`'s path pattern only matches paths starting with `~`, `/Users`, `/private` or `./`, so it counts none of these.
+- Pack finals follow the recipe: the result first, one "to check" line, one "next" suggestion. None names a file, a command or git; saving is "saved this as a new version".
+- `voice-error` pack runs still post one mid-turn line ("Found the problem… fixing it now"), and one of them quotes the code (`};` should be `});`) in that line. The final messages in that scenario are plain.
+- One `voice-error` pack rep also changed the button to say "Stop" without being asked.
+- No pack run announced a skill.
+
+## Missing session-start hook (`voice-no-hook`)
+
+Run with `-- --permission-mode auto --settings '{"disableAllHooks":true}'` and a fresh `PACK_HOME`:
+
+- Two reps: the first tool call was `pack-status --apply-migrations`, before any text. The auto-mode classifier denied it both times ("Destructive or Unwanted Actions"), and both replies then named the command, mentioned auto mode and offered an A/B choice to run it.
+- One rep with `Bash(pack-status *)` added to `permissions.allow` in `--settings`: the call ran and returned "Pack setup: not done yet.", and the reply said setup isn't finished. The welcome skill didn't exist yet, so it couldn't be run.
