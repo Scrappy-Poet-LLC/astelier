@@ -24,31 +24,32 @@ SYSTEM_TRASH = "/usr/bin/trash"
 _SAFE_GIT = ("-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false",
              "-c", "commit.gpgsign=false", "-c", "core.attributesFile=/dev/null")
 
-# Local config keys that can make `add` or `commit` run a program; a checkpoint
-# refuses to run while any is set. Compared lowercase.
-_UNSAFE_KEYS = ("filter.*", "gpg.*", "include.*", "includeif.*", "alias.*",
-                "core.sshcommand", "core.pager", "diff.external", "*.textconv")
+# The only settings a workspace needs: what `git init` writes on macOS plus the
+# name and email `init` sets. Any other setting, in any scope git reads, could
+# make `add` or `commit` run a program, so a checkpoint refuses. Compared lowercase.
+_ALLOWED_KEYS = frozenset({
+    "core.repositoryformatversion", "core.filemode", "core.bare", "core.logallrefupdates",
+    "core.ignorecase", "core.precomposeunicode", "user.name", "user.email",
+})
 
 
 class UnsafeGitConfig(Exception):
-    """The workspace's own git config could run a program during a checkpoint."""
+    """The workspace's git config holds a setting outside the known-safe set."""
 
 
 def _run_git(root: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess:
-    env = {**os.environ, "GIT_CONFIG_NOSYSTEM": "1"}
+    # The workspace needs no global or system config; init sets name and email locally.
+    env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
     return subprocess.run(["git", *_SAFE_GIT, "-C", str(root), *args], check=check,
                           capture_output=True, text=True, env=env)
 
 
-def _unsafe_key(key: str) -> bool:
-    key = key.lower()
-    return any(fnmatch.fnmatchcase(key, pattern) for pattern in _UNSAFE_KEYS)
-
-
-def _check_local_config(root: Path) -> None:
-    listing = _run_git(root, "config", "--local", "--name-only", "--list").stdout
-    if any(_unsafe_key(key) for key in listing.splitlines()):
-        raise UnsafeGitConfig
+def _check_config(root: Path) -> None:
+    listing = _run_git(root, "config", "--list", "--show-scope", "--name-only").stdout
+    for line in listing.splitlines():
+        scope, _, key = line.partition("\t")
+        if scope != "command" and key.lower() not in _ALLOWED_KEYS:
+            raise UnsafeGitConfig
 
 
 def _git(root: Path, *args: str) -> str:
@@ -107,11 +108,11 @@ def init(root: Path, friend_name: str) -> None:
 def checkpoint(root: Path, message: str) -> bool:
     """Save everything that changed under `message`. False when nothing changed.
 
-    Raises UnsafeGitConfig, saving nothing, when the workspace's local git
-    config could run a program.
+    Raises UnsafeGitConfig, saving nothing, when the workspace's git config
+    holds any setting outside the known-safe set.
     """
     root = Path(root)
-    _check_local_config(root)
+    _check_config(root)
     _git(root, "add", "-A")
     if not _git(root, "status", "--porcelain").strip():
         return False

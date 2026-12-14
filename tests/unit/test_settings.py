@@ -25,6 +25,8 @@ EXPECTED_DENY = [
     "Read(~/Library/Application Support/Google/Chrome/**)",
     "Read(~/Library/Application Support/Firefox/**)",
     "Edit(**/.git/**)", "Write(**/.git/**)",
+    "Edit(~/.gitconfig)", "Write(~/.gitconfig)", "Edit(~/.config/git/**)",
+    "Write(~/.config/git/**)",
 ]
 EXPECTED_ASK = [
     "Bash(brew *)", "Bash(npm install -g *)", "Bash(npm i -g *)", "Bash(pip install *)",

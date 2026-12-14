@@ -59,15 +59,42 @@ class WorkspaceTest(unittest.TestCase):
         self.assertFalse(marker.exists())
         self.assertEqual(self.log(), before)
 
-    def test_unsafe_config_keys(self):
-        for key in ("filter.x.clean", "gpg.program", "include.path", "includeIf.gitdir:~/x.path",
-                    "alias.st", "core.sshCommand", "core.pager", "diff.external",
-                    "diff.png.textconv"):
-            self.assertTrue(workspace._unsafe_key(key), key)
-        for key in ("user.name", "user.email", "core.bare", "core.filemode",
-                    "core.repositoryformatversion", "core.logallrefupdates", "core.ignorecase",
-                    "core.precomposeunicode"):
-            self.assertFalse(workspace._unsafe_key(key), key)
+    def assert_refused(self):
+        before = self.log()
+        (self.root / "note.txt").write_text("hi")
+        with self.assertRaises(workspace.UnsafeGitConfig):
+            workspace.checkpoint(self.root, "Add a note")
+        self.assertEqual(self.log(), before)
+
+    def test_checkpoint_refuses_worktree_scope_config(self):
+        workspace.init(self.root, "Ana")
+        marker = self.base / "filter-ran"
+        self.git("config", "extensions.worktreeConfig", "true")
+        self.git("config", "--worktree", "filter.x.clean", f"touch '{marker}'; cat")
+        (self.root / ".gitattributes").write_text("* filter=x\n")
+        self.assert_refused()
+        self.assertFalse(marker.exists())
+
+    def test_checkpoint_refuses_include(self):
+        workspace.init(self.root, "Ana")
+        extra = self.base / "extra.gitconfig"
+        extra.write_text("[user]\n\tname = Someone\n")
+        self.git("config", "include.path", str(extra))
+        self.assert_refused()
+
+    def test_checkpoint_ignores_global_config(self):
+        workspace.init(self.root, "Ana")
+        marker = self.base / "global-filter-ran"
+        Path(os.environ["GIT_CONFIG_GLOBAL"]).write_text(
+            f"[filter \"x\"]\n\tclean = touch '{marker}'; cat\n")
+        (self.root / ".gitattributes").write_text("* filter=x\n")
+        self.assertTrue(workspace.checkpoint(self.root, "Add attributes"))
+        self.assertFalse(marker.exists())
+
+    def test_fresh_workspace_config_is_allowed(self):
+        workspace.init(self.root, "Ana")
+        (self.root / "note.txt").write_text("hi")
+        self.assertTrue(workspace.checkpoint(self.root, "Add a note"))
 
     def test_init_creates_layout_and_first_checkpoint(self):
         workspace.init(self.root, "Ana")
