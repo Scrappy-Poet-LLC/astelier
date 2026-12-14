@@ -7,7 +7,7 @@ tests/behavior/run.sh <scenario-dir> [--control] [--reps N] [-- <extra claude ar
 python3 -I tests/behavior/score.py tests/behavior/out/<scenario>/*.jsonl
 ```
 
-A scenario is a directory holding `prompt.txt`, and optionally `setup.sh`. `run.sh` runs `setup.sh` in both arms before Claude starts, with the temp workspace as the working directory and `PACK_HOME` and `PACK_PLUGIN_DIR` exported. Scenarios that need a finished onboarding source `tests/behavior/lib/onboard.sh`, which runs `pack-setup settings`, `profile` and `workspace` against `PACK_HOME`. Each scenario is a single prompt; any earlier context it needs is in the prompt or seeded by `setup.sh`. Each rep runs in a fresh temp workspace with `--setting-sources project,local --no-session-persistence`, and the pack arm adds `--plugin-dir plugins/pack`. The control arm omits it. Transcripts land in `tests/behavior/out/<scenario>/<arm>-<n>.jsonl` (gitignored). `score.py` prints `mid_turn_texts`, `final_len`, `jargon_hits`, `path_hits`, `ask_calls` and `tool_calls` per transcript.
+A scenario is a directory holding `prompt.txt`, and optionally `setup.sh`. `run.sh` runs `setup.sh` in both arms before Claude starts, with the temp workspace as the working directory and `PACK_HOME` and `PACK_PLUGIN_DIR` exported. A failing `setup.sh` fails the rep before Claude runs. Scenarios that need a finished onboarding source `tests/behavior/lib/onboard.sh`, which runs `pack-setup settings`, `profile` and `workspace` against `PACK_HOME`. Each scenario is a single prompt; any earlier context it needs is in the prompt or seeded by `setup.sh`. Each rep runs in a fresh temp workspace with `--setting-sources project,local --no-session-persistence`, and the pack arm adds `--plugin-dir plugins/pack`. The control arm omits it. Transcripts land in `tests/behavior/out/<scenario>/<arm>-<n>.jsonl` (gitignored). `score.py` prints `mid_turn_texts`, `final_len`, `jargon_hits`, `path_hits`, `ask_calls` and `tool_calls` per transcript.
 
 ## Safety
 
@@ -47,7 +47,7 @@ Probe: a throwaway plugin skill with `model: haiku` and `effort: low`, one rep e
 
 ## Voice runs (teammate style)
 
-Three reps per arm, each with `-- --permission-mode auto` (the friend's `defaultMode`; without it every file edit is denied headless and both arms end in "permission wasn't given" replies). Seeded with a finished onboarding, so the workspace `CLAUDE.md` loads in both arms. In the control arm the pack's `bin/` isn't on `PATH`, so `pack-checkpoint` is missing there and every control reply spends a paragraph on it; part of the length gap comes from that.
+Measured with the style as of commit 2ec4cb8. Three reps per arm, each with `-- --permission-mode auto` (the friend's `defaultMode`; without it every file edit is denied headless and both arms end in "permission wasn't given" replies). Seeded with a finished onboarding, so the workspace `CLAUDE.md` loads in both arms. In the control arm the pack's `bin/` isn't on `PATH`, so `pack-checkpoint` is missing there and every control reply spends a paragraph on it; part of the length gap comes from that.
 
 | Scenario | Arm | mid_turn_texts | final_len | jargon_hits | path_hits |
 |---|---|---|---|---|---|
@@ -65,10 +65,12 @@ Read from the final messages:
 - `voice-error` pack runs still post one mid-turn line ("Found the problem… fixing it now"), and one of them quotes the code (`};` should be `});`) in that line. The final messages in that scenario are plain.
 - One `voice-error` pack rep also changed the button to say "Stop" without being asked.
 - No pack run announced a skill.
+- One later `voice-error` pack rep, with the current style (which names the only text allowed before the last tool call): `mid_turn_texts` 1 ("Now let me check it actually works in a real browser…"), final message plain.
 
 ## Missing session-start hook (`voice-no-hook`)
 
-Run with `-- --permission-mode auto --settings '{"disableAllHooks":true}'` and a fresh `PACK_HOME`:
+`setup.sh` runs only `pack-setup settings` and copies the resulting `permissions` (including the allow rules for `pack-status` and `pack-checkpoint`) into the workspace's `.claude/settings.local.json`, since Claude reads user settings from the real `HOME`. Run with `-- --settings '{"disableAllHooks":true}'`, two reps:
 
-- Two reps: the first tool call was `pack-status --apply-migrations`, before any text. The auto-mode classifier denied it both times ("Destructive or Unwanted Actions"), and both replies then named the command, mentioned auto mode and offered an A/B choice to run it.
-- One rep with `Bash(pack-status *)` added to `permissions.allow` in `--settings`: the call ran and returned "Pack setup: not done yet.", and the reply said setup isn't finished. The welcome skill didn't exist yet, so it couldn't be run.
+- In both, the first tool call, before any text, was `pack-status --apply-migrations`. It ran without a prompt and returned "Pack setup: partly done (settings saved; profile and workspace still to do)."
+- Both replies were a plain capabilities overview (no command names, no file names), ending in "what would you like to make?". Each said setup was partly done; one said the rest of setup "isn't available in this session", the other called it optional. The welcome skill didn't exist yet, so neither could run it, and neither kept the acknowledgment to one line.
+- Without the allow rule (an earlier run under `--permission-mode auto`), the auto-mode classifier denied `pack-status` in 2 of 2 reps, and the replies named the command and auto mode.
