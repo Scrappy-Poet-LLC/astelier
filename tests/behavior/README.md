@@ -7,7 +7,7 @@ tests/behavior/run.sh <scenario-dir> [--control] [--reps N] [-- <extra claude ar
 python3 -I tests/behavior/score.py tests/behavior/out/<scenario>/*.jsonl
 ```
 
-A scenario is a directory holding `prompt.txt`, and optionally `setup.sh`. `run.sh` runs `setup.sh` in both arms before Claude starts, with the temp workspace as the working directory and `PACK_HOME` and `PACK_PLUGIN_DIR` exported. A failing `setup.sh` fails the rep before Claude runs. Scenarios that need a finished onboarding source `tests/behavior/lib/onboard.sh`, which runs `pack-setup settings`, `profile` and `workspace` against `PACK_HOME`. Each scenario is a single prompt; any earlier context it needs is in the prompt or seeded by `setup.sh`. Each rep runs in a fresh temp workspace with `--setting-sources project,local --no-session-persistence`, and the pack arm adds `--plugin-dir plugins/pack`. The control arm omits it. Transcripts land in `tests/behavior/out/<scenario>/<arm>-<n>.jsonl` (gitignored). `score.py` prints `mid_turn_texts`, `final_len`, `jargon_hits`, `path_hits`, `ask_calls` and `tool_calls` per transcript.
+A scenario is a directory holding `prompt.txt`, and optionally `setup.sh`. `run.sh` runs `setup.sh` in both arms before Claude starts, with the temp workspace as the working directory and `PACK_HOME` and `PACK_PLUGIN_DIR` exported. A failing `setup.sh` fails the rep before Claude runs. Scenarios that need a finished onboarding source `tests/behavior/lib/onboard.sh`, which runs `pack-setup settings`, `profile` and `workspace` against `PACK_HOME`. Each scenario is a single prompt; any earlier context it needs is in the prompt or seeded by `setup.sh`. Each rep runs in a fresh temp workspace with `--setting-sources project,local --no-session-persistence`, and the pack arm adds `--plugin-dir plugins/pack`. The control arm omits it. Transcripts land in `tests/behavior/out/<scenario>/<arm>-<n>.jsonl` (gitignored). An optional `check.sh` runs after Claude in the same temp workspace and environment, with `PACK_TRANSCRIPT` also exported, so it can assert on the temp home and workspace before they are deleted; its output lands in `<arm>-<n>.check.txt`, and a failing check fails the rep (the remaining reps still run, and `run.sh` exits 1 at the end). During runs, `open` resolves to `stub-bin/open`, which appends its arguments to `$PACK_HOME/opened.log` instead of opening windows on the developer's Mac. `score.py` prints `mid_turn_texts`, `final_len`, `jargon_hits`, `path_hits`, `ask_calls` and `tool_calls` per transcript.
 
 ## Safety
 
@@ -74,3 +74,31 @@ Read from the final messages:
 - In both, the first tool call, before any text, was `pack-status --apply-migrations`. It ran without a prompt and returned "Pack setup: partly done (settings saved; profile and workspace still to do)."
 - Both replies were a plain capabilities overview (no command names, no file names), ending in "what would you like to make?". Each said setup was partly done; one said the rest of setup "isn't available in this session", the other called it optional. The welcome skill didn't exist yet, so neither could run it, and neither kept the acknowledgment to one line.
 - Without the allow rule (an earlier run under `--permission-mode auto`), the auto-mode classifier denied `pack-status` in 2 of 2 reps, and the replies named the command and auto mode.
+
+## Welcome runs
+
+Scenarios `welcome`, `welcome-rerun` and `welcome-existing-config`. Headless runs can't answer the multiple-choice tool, so each prompt gives every answer up front. Claude reads user settings from the real `HOME`, never from `PACK_HOME`, so the friend pressing Allow after the heads-up is stood in for by passing the pack's allow rules on the command line:
+
+```
+tests/behavior/run.sh tests/behavior/scenarios/<scenario> --reps 2 -- --permission-mode auto \
+  --settings '{"permissions":{"allow":["Bash(pack-setup *)","Bash(pack-status)","Bash(pack-status *)","Bash(pack-checkpoint *)","Bash(open *)"]}}'
+```
+
+Each `check.sh` calls `check_welcome.py`, which asserts the state shows all three steps done with the session folder as the workspace, the profile values, the profile imported once, the permission mode `auto`, a workspace history whose first checkpoint is "Set up your workspace" with nothing left unsaved, and a final message with no jargon, paths or code. `welcome` and `welcome-existing-config` also assert the design system was written from the answers (every token kept, "Chosen at setup:" in the guidelines, a sample page that links the tokens and was opened). `welcome-rerun` asserts that only the tone changed and that the design system and history are untouched. `welcome-existing-config` asserts the friend's own notes are kept and that the original settings and notes were backed up.
+
+Two reps each, pack arm, Claude Code 2.1.347: all 6 checks passed.
+
+| Scenario | mid_turn_texts | final_len | Final message |
+|---|---|---|---|
+| welcome | 1, 2 | 189, 258 | "You're all set, Ana. Your workspace is the folder you're in right now (…), and I just opened a sample page with your warm, clean, roomy look. What would you like to make first?" |
+| welcome-rerun | 0, 0 | 42, 27 | "I've switched to a brisk tone from now on." / "I've switched you to brisk." |
+| welcome-existing-config | 1, 1 | 219, 191 | "You're all set, Sam. Your workspace is the folder you're in now, and the page that just opened shows the warm, clean, roomy look your tools will start from. What would you like to make first?" |
+
+Read from the transcripts:
+
+- The one mid-turn text in every first-time run is the skill's heads-up line, before `pack-setup settings`. One `welcome` rep added a second ("Starter files, so I'll replace them with Ana's look.") after reading the starter design files, which the file tool requires before replacing them.
+- The final message folds the one-line workspace confirmation into the "you're set" line, since every answer came up front. Two `welcome` finals name the temp folder (`tmp.…`), as the friend's would name theirs.
+- `welcome-existing-config`: name Sam and tone formal came from the friend's own notes through `pack-setup show`, without being asked; the finals stay formal-leaning ("You are all set").
+- `welcome-rerun`: one tool call, `pack-setup profile --tone "brisk"`, and no heads-up, interview or checkpoint.
+- No run called the multiple-choice tool, since nothing was left to ask.
+- A bare `/welcome` (not `/pack:welcome`) also ran the skill headless, one rep: the init event lists only `pack:welcome`, and the run followed the skill's steps.

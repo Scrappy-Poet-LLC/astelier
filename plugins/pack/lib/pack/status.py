@@ -16,18 +16,24 @@ def _under(path: Path, parent: Path) -> bool:
     return path == parent or parent in path.parents
 
 
+def icloud_risk(folder: Path) -> bool:
+    """True when `folder` sits in a location macOS may sync to iCloud."""
+    home = paths.home().resolve()
+    folder = Path(folder).expanduser().resolve()
+    return any(_under(folder, home.joinpath(*p)) for p in SYNCED)
+
+
 def facts(cwd: Path) -> dict:
     s = state.read()
     done = [step for step in state.STEPS if step in s["steps_done"]]
     ws = Path(s["workspace"]).expanduser().resolve() if s["workspace"] else None
-    home = paths.home().resolve()
     return {
         "onboarded": len(done) == len(state.STEPS),
         "partial": 0 < len(done) < len(state.STEPS),
         "steps_done": done,
         "workspace": ws,
         "in_workspace": bool(ws) and _under(Path(cwd).resolve(), ws),
-        "icloud_risk": bool(ws) and any(_under(ws, home.joinpath(*p)) for p in SYNCED),
+        "icloud_risk": bool(ws) and icloud_risk(ws),
         "migrations_applied": [],
         "version": s["setup_version"],
     }

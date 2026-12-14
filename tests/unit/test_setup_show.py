@@ -1,0 +1,71 @@
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+from pack import NAME, profile
+
+SCRIPT = Path(__file__).resolve().parents[2] / "plugins" / "pack" / "bin" / "pack-setup"
+
+
+class SetupShowTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.home = Path(self.tmp.name).resolve()
+        saved = os.environ.get("PACK_HOME")
+        os.environ["PACK_HOME"] = str(self.home)
+        self.addCleanup(lambda: os.environ.pop("PACK_HOME") if saved is None
+                        else os.environ.__setitem__("PACK_HOME", saved))
+        self.claude_md = self.home / ".claude" / "CLAUDE.md"
+        self.folder = self.home / "Ana's Tools Café"
+        self.folder.mkdir()
+
+    def show(self, cwd=None):
+        env = dict(os.environ, PACK_HOME=str(self.home))
+        return subprocess.run([sys.executable, "-I", str(SCRIPT), "show"], capture_output=True,
+                              text=True, env=env, cwd=str(cwd or self.folder))
+
+    def test_fresh_home(self):
+        r = self.show()
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertEqual(r.stdout, "No saved choices yet.\nNo notes of their own for Claude.\n")
+
+    def test_saved_choices_listed(self):
+        profile.write(profile.Profile("Ana", "casual", "teach-me", ["lighting", "furniture"],
+                                      str(self.folder)), "20260101-000000")
+        r = self.show()
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("Saved name: Ana\nSaved tone: casual\nSaved explaining: teach-me\n"
+                      "Saved interests: lighting; furniture\n", r.stdout)
+        # The pack's own import block isn't the friend's notes.
+        self.assertIn("No notes of their own for Claude.\n", r.stdout)
+
+    def test_own_notes_shown_without_pack_block(self):
+        self.claude_md.parent.mkdir(parents=True)
+        self.claude_md.write_text("Call me Sam. Be formal.\n")
+        profile.write(profile.Profile(name="Sam"), "20260101-000000")
+        out = self.show().stdout
+        self.assertIn("Their own notes for Claude:\nCall me Sam. Be formal.\n", out)
+        self.assertNotIn(f"{NAME}:start", out)
+
+    def test_icloud_folder_flagged(self):
+        synced = self.home / "Documents" / "Tools"
+        synced.mkdir(parents=True)
+        self.assertIn("This folder may be synced by iCloud.", self.show(cwd=synced).stdout)
+        self.assertNotIn("iCloud", self.show().stdout)
+
+    def test_unreadable_notes_reported_plainly(self):
+        self.claude_md.parent.mkdir(parents=True)
+        self.claude_md.write_bytes(b"\xff\xfe bad")
+        r = self.show()
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("Their notes for Claude couldn't be read.", r.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

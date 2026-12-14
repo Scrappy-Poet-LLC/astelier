@@ -12,7 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "lib"))
 
-from pack import migrations, profile, settings, state, workspace  # noqa: E402
+from pack import migrations, profile, settings, state, status, workspace  # noqa: E402
 
 
 def _stamp() -> str:
@@ -41,6 +41,7 @@ def main(argv=None) -> int:
     pr.add_argument("--workspace")
     w = sub.add_parser("workspace", help="create your workspace folder")
     w.add_argument("root")
+    sub.add_parser("show", help="print your saved choices and your own notes for Claude")
     args = parser.parse_args(argv)
 
     if args.command == "settings":
@@ -59,6 +60,37 @@ def main(argv=None) -> int:
         return _profile(args)
     if args.command == "workspace":
         return _workspace(args)
+    if args.command == "show":
+        return _show()
+    return 0
+
+
+# Long notes are cut so onboarding reads a bounded amount.
+_NOTES_LIMIT = 4000
+
+
+def _show() -> int:
+    """Print what onboarding should offer back as the recommended answers."""
+    p = profile.read()
+    if p is None:
+        print("No saved choices yet.")
+    else:
+        print(f"Saved name: {p.name}")
+        print(f"Saved tone: {p.tone}")
+        print(f"Saved explaining: {p.explain}")
+        print(f"Saved interests: {'; '.join(p.interests)}")
+    if status.icloud_risk(Path.cwd()):
+        print("This folder may be synced by iCloud.")
+    try:
+        notes = profile.own_notes()
+    except profile.UnreadableFile:
+        print("Their notes for Claude couldn't be read.")
+        return 0
+    if notes is None:
+        print("No notes of their own for Claude.")
+    else:
+        print("Their own notes for Claude:")
+        print(notes[:_NOTES_LIMIT])
     return 0
 
 

@@ -58,12 +58,14 @@ PACK_ASK = [
     "Bash(git config *)",
 ]
 
-# The pack's own status and checkpoint helpers run without a prompt; auto mode's
-# classifier otherwise blocks them. Trashing stays an ask.
+# The pack's own status, checkpoint and setup helpers run without a prompt; auto
+# mode's classifier otherwise blocks them, and onboarding runs setup several times.
+# Trashing stays an ask.
 PACK_ALLOW = [
     f"Bash({NAME}-status)",
     f"Bash({NAME}-status *)",
     f"Bash({NAME}-checkpoint *)",
+    f"Bash({NAME}-setup *)",
 ]
 
 PACK_SETTINGS = {

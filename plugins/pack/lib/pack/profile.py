@@ -84,6 +84,18 @@ def read() -> Profile | None:
         return None
 
 
+def own_notes() -> str | None:
+    """The friend's ~/.claude/CLAUDE.md without the pack's import block, or None.
+
+    Raises UnreadableFile when it exists but can't be read as text.
+    """
+    text = _read_text(claude_md_path())
+    if text is None:
+        return None
+    rest = _BLOCK_RE.sub("", text).strip()
+    return rest or None
+
+
 def _read_text(path: Path) -> str | None:
     try:
         return path.read_text(encoding="utf-8")
