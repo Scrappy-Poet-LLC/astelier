@@ -1,0 +1,105 @@
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+from pack import show
+
+BIN = Path(__file__).resolve().parents[2] / "plugins" / "pack" / "bin"
+
+
+class ShowTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.base = Path(self.tmp.name)
+        self.root = self.base / "Ana's Tools"
+        (self.root / "timer" / "data").mkdir(parents=True)
+        self.calls = []
+
+    def file(self, rel: str, root: Path | None = None) -> Path:
+        p = (root or self.root) / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text("x")
+        return p
+
+    def open_(self, rel, edit=False):
+        return show.show(self.root, Path(rel), edit=edit, opener=self.calls.append)
+
+    def refused(self, rel, edit=False):
+        with self.assertRaises(show.Refused):
+            self.open_(rel, edit)
+        self.assertEqual(self.calls, [])
+
+    def test_html_in_workspace_opens_without_flags(self):
+        page = self.file("timer/index.html")
+        self.open_("timer/index.html")
+        self.assertEqual(self.calls, [[str(page.resolve())]])
+
+    def test_absolute_path_inside_workspace_opens(self):
+        page = self.file("timer/chart.PNG")
+        self.open_(str(page))
+        self.assertEqual(self.calls, [[str(page.resolve())]])
+
+    def test_runnable_files_refused(self):
+        for rel in ("timer/run.command", "timer/run.sh", "timer/Timer.app", "timer/x.terminal"):
+            self.file(rel)
+            self.refused(rel)
+
+    def test_app_bundle_folder_refused(self):
+        (self.root / "Timer.app" / "Contents").mkdir(parents=True)
+        self.refused("Timer.app")
+
+    def test_outside_workspace_refused(self):
+        outside = self.file("elsewhere/page.html", root=self.base)
+        self.refused(str(outside))
+        self.refused("../elsewhere/page.html")
+
+    def test_symlink_escaping_workspace_refused(self):
+        outside = self.file("elsewhere/page.html", root=self.base)
+        (self.root / "timer" / "link.html").symlink_to(outside)
+        self.refused("timer/link.html")
+
+    def test_missing_file_refused(self):
+        self.refused("timer/nothing.html")
+
+    def test_edit_opens_only_a_tools_secrets_file(self):
+        secrets = self.file("timer/data/secrets.txt")
+        self.open_("timer/data/secrets.txt", edit=True)
+        self.assertEqual(self.calls, [["-e", str(secrets.resolve())]])
+
+    def test_edit_refuses_anything_else(self):
+        self.file("timer/notes.txt")
+        self.file("timer/data/other.txt")
+        self.file("timer/secrets.txt")
+        self.file("timer/data/deeper/secrets.txt")
+        for rel in ("timer/notes.txt", "timer/data/other.txt", "timer/secrets.txt",
+                    "timer/data/deeper/secrets.txt"):
+            self.refused(rel, edit=True)
+
+    def test_edit_refuses_secrets_outside_workspace(self):
+        outside = self.file("other/data/secrets.txt", root=self.base)
+        self.refused(str(outside), edit=True)
+
+
+class ShowCliTest(unittest.TestCase):
+    def test_refuses_without_a_workspace_and_opens_nothing(self):
+        with tempfile.TemporaryDirectory() as home:
+            r = subprocess.run([sys.executable, "-I", str(BIN / "pack-show"), "x.html"],
+                               capture_output=True, text=True,
+                               env={**os.environ, "PACK_HOME": home})
+        self.assertEqual(r.returncode, 2)
+        self.assertEqual(r.stdout.strip(), "Your workspace isn't set up yet.")
+
+    def test_rejects_flags_other_than_edit(self):
+        r = subprocess.run([sys.executable, "-I", str(BIN / "pack-show"), "-a", "Terminal"],
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

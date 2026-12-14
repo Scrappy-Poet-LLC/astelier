@@ -68,13 +68,14 @@ PACK_ASK = [
 
 # The pack's own status, checkpoint and setup helpers run without a prompt; auto
 # mode's classifier otherwise blocks them, and onboarding runs setup several times.
-# Opening a finished tool or the sample page is how work is shown. Trashing stays an ask.
+# pack-show opens only documents inside the workspace (plain `open` could run apps and
+# scripts), which is how work is shown. Trashing stays an ask.
 PACK_ALLOW = [
     f"Bash({NAME}-status)",
     f"Bash({NAME}-status *)",
     f"Bash({NAME}-checkpoint *)",
     f"Bash({NAME}-setup *)",
-    "Bash(open *)",
+    f"Bash({NAME}-show *)",
 ]
 
 PACK_SETTINGS = {

@@ -21,7 +21,7 @@ Don't stop to ask what you can reasonably infer from their profile, their intere
 2. **Plan a new tool with the `deep-thinker` agent** (Agent tool, `pack:deep-thinker`). Its brief must stand alone: what they asked for in their words, their real example, the design system's look (from `design-system/guidelines.md`), and the rules in this skill that matter (form, opens without Claude, data folder, no packages unless needed). Build from the plan it returns. Tweaks and fixes to an existing tool don't need it.
 3. **Design first, when it applies** (see above), after planning:
    - If Claude Design is available in this session (the `design` skill, `/design`), create the design there from the plan and the design system, then end the turn: tell them it's ready to react to.
-   - If it isn't available, or it fails, write a paste-ready Claude Design brief to `<tool>/design-brief.md` (what the tool is for, each screen, the main actions, a real example of their content, and the look from `design-system/tokens.css` and `guidelines.md`), open it with `open -e`, and end the turn: tell them to paste it into Claude Design and bring back what they like. Write no tool code yet.
+   - If it isn't available, or it fails, write a paste-ready Claude Design brief to `<tool>/design-brief.md` (what the tool is for, each screen, the main actions, a real example of their content, and the look from `design-system/tokens.css` and `guidelines.md`), open it with `pack-show <tool>/design-brief.md`, and end the turn: tell them to paste it into Claude Design and bring back what they like. Write no tool code yet.
 4. **Build** (when there's no design step, or the design is back).
 5. **Check it on their real example**, then **show it**, then **save a version** with `pack-checkpoint "<plain sentence>"` after each working change. Saving comes last, after any update to the team notes, so nothing is left unsaved.
 
@@ -45,7 +45,7 @@ Prefer none. If one is truly needed, use only a well-known, maintained one, inst
 
 ## Showing it
 
-Open the running tool in the Browser pane when it's available; otherwise `open <tool>/index.html`. A data job shows the resulting table; a file cleanup shows before and after.
+Open the running tool in the Browser pane when it's available; otherwise `pack-show <tool>/index.html`. `pack-show` opens pages, pictures and documents inside the workspace without a prompt, and refuses anything else. A native Mac app, or anything it refuses, opens with plain `open`, which may ask for permission, so write the heads-up line first. A data job shows the resulting table; a file cleanup shows before and after.
 
 ## Helpers
 

@@ -25,6 +25,6 @@ Team notes in `.team/` are never restored: they record what's happening now, inc
 
 ## Always show what changed back
 
-Look at what the restore changed (`git … diff --stat <target> HEAD -- . ':!.team'` should be empty for a whole-workspace undo; `git … diff --stat HEAD~1 HEAD` shows what moved), open the affected tool, and say in the final message, in plain words, what's back the way it was ("The title is back to its old size"). Offer one line: they can say "undo that" to undo the going back.
+Look at what the restore changed (`git … diff --stat <target> HEAD -- . ':!.team'` should be empty for a whole-workspace undo; `git … diff --stat HEAD~1 HEAD` shows what moved), open the affected tool (Browser pane, or `pack-show <tool>/index.html`), and say in the final message, in plain words, what's back the way it was ("The title is back to its old size"). Offer one line: they can say "undo that" to undo the going back.
 
 Information in a tool's `data/` folder isn't part of saved versions, so going back doesn't change it. Say so if what they want back lives there.

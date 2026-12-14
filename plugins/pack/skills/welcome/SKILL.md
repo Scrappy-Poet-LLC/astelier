@@ -33,7 +33,7 @@ A short, friendly setup conversation, not a form. It saves the person's choices,
 6. **Workspace**: `pack-setup workspace "$PWD"`. Their work lives in the current folder. This never replaces anything already there.
 7. **Their look**: write `design-system/tokens.css`, `design-system/guidelines.md` and `design-system/sample.html` in the workspace from their three answers, exactly as [design-system.md](design-system.md) describes. They replace the starter files. This starter look is made here, not through Claude Design. Skip this when the look was already chosen and they didn't ask to change it.
 8. **Save a version**: `pack-checkpoint "Set up your workspace"`.
-9. **Show the look**: open the sample page in the Browser pane when it's available; otherwise `open design-system/sample.html`.
+9. **Show the look**: open the sample page in the Browser pane when it's available; otherwise `pack-show design-system/sample.html`.
 10. **Finish** with one plain line that they're set up, naming the folder their work lives in, plus an invitation to ask for their first thing. For example: "You're all set, Ana: everything lives in your Ana's Tools folder. What would you like to make first?" This line replaces the style's usual three-part summary. Nothing else.
 
 When a helper prints a problem, tell them in one plain line what didn't work and what happens next; don't repeat its wording or name it.
