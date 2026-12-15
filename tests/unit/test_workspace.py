@@ -283,7 +283,44 @@ class WorkspaceTest(unittest.TestCase):
         self.assertEqual(workspace.read_id(self.root), first)
         self.assertEqual((self.root / ".obsidian" / "app.json").read_text(), '{"mine": true}')
         ignore = (self.root / ".gitignore").read_text().splitlines()
-        self.assertEqual(ignore[:3], ["mine/", ".obsidian/workspace*.json", ".obsidian/cache"])
+        template = [l for l in (workspace.TEMPLATES / "gitignore").read_text().splitlines() if l]
+        self.assertEqual(ignore, ["mine/", *template])
+
+    def test_adopting_a_repository_with_saves_leaves_bulk_files_out(self):
+        self.root.mkdir()
+        self.git("init", "-q")
+        self.git("config", "user.name", "Ana")
+        self.git("config", "user.email", "ana@example.com")
+        (self.root / "tool.html").write_text("hi")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "My own save")
+        (self.root / "clip.mov").write_bytes(b"m")
+        self.assertEqual(workspace.init(self.root, "Ana"), ["clip.mov"])
+        self.assertNotIn("clip.mov", self.git("ls-files").splitlines())
+        self.assertIn("/clip.mov", (self.root / ".gitignore").read_text().splitlines())
+        self.assertEqual(self.log(), ["Set up your workspace", "My own save"])
+        # Later saves of the pack's own don't re-run the first-setup steps.
+        (self.root / "later.mov").write_bytes(b"m")
+        self.assertEqual(workspace.init(self.root, "Ana"), [])
+
+    def test_adopting_a_folder_keeps_secrets_out(self):
+        self.root.mkdir()
+        (self.root / ".gitignore").write_text("secret-notes/\n")
+        (self.root / ".env").write_text("KEY=1")
+        (self.root / "Lamp" / "data").mkdir(parents=True)
+        (self.root / "Lamp" / "data" / "secrets.txt").write_text("key")
+        (self.root / "Lamp" / "index.html").write_text("hi")
+        workspace.init(self.root, "Ana")
+        tracked = self.git("ls-files").splitlines()
+        self.assertNotIn(".env", tracked)
+        self.assertNotIn("Lamp/data/secrets.txt", tracked)
+        self.assertIn("Lamp/index.html", tracked)
+        ignore = (self.root / ".gitignore").read_text().splitlines()
+        for line in ("node_modules/", "*/data/", ".env", "*.key", "*.pem", ".DS_Store",
+                     ".claude/settings.local.json", ".obsidian/workspace*.json",
+                     ".obsidian/cache"):
+            self.assertIn(line, ignore)
+        self.assertEqual(ignore[0], "secret-notes/")
 
     def test_init_refuses_a_linked_obsidian_folder(self):
         outside = self.base / "vault-elsewhere"

@@ -207,6 +207,11 @@ class ShowTest(unittest.TestCase):
         self.open_("timer/data/secrets.txt", edit=True)
         self.assertEqual(self.calls, [["-e", str(secrets.resolve())]])
 
+    def test_edit_matches_secrets_in_any_case(self):
+        secrets = self.file("timer/Data/Secrets.TXT")
+        self.open_("timer/Data/Secrets.TXT", edit=True)
+        self.assertEqual(self.calls, [["-e", str(secrets.resolve())]])
+
     def test_edit_refuses_anything_else(self):
         self.file("timer/notes.txt")
         self.file("timer/data/other.txt")

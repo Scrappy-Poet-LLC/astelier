@@ -177,6 +177,19 @@ def _ensure_ignored(root: Path, lines: tuple[str, ...]) -> None:
         _write_new(ignore, text + "\n".join(missing) + "\n")
 
 
+def _template_ignore_lines() -> tuple[str, ...]:
+    text = (TEMPLATES / "gitignore").read_text(encoding="utf-8")
+    return tuple(line for line in text.splitlines() if line.strip())
+
+
+def _set_up_before(root: Path) -> bool:
+    """True once the pack's own first save is in the history. An adopted folder may
+    already have saves of its own; those don't count."""
+    if not _has_commits(root):
+        return False
+    return FIRST_CHECKPOINT in _git(root, "log", "--format=%s").splitlines()
+
+
 def read_id(root: Path) -> str | None:
     """The workspace's id, kept in its team notes so it survives a rename, or None."""
     try:
@@ -214,9 +227,11 @@ def _leave_out_bulk(root: Path) -> list[str]:
 def init(root: Path, friend_name: str) -> list[str]:
     """Create the workspace layout and its first checkpoint; safe to run again.
 
-    The folder may already hold the friend's own files: they're kept, and before the
-    first checkpoint its large files and bulk media are added to .gitignore. Returns
-    those paths (empty on a rerun). Starter files that already exist are never
+    The folder may already hold the friend's own files, and its own history: they're
+    kept. Until the pack's first save exists, every line of the template .gitignore
+    (secrets, data folders, Obsidian's volatile files) is merged into the folder's own
+    .gitignore and its large files and bulk media are added, before anything is
+    saved. Returns those paths (empty on a rerun). Starter files that already exist are never
     replaced, and a checkpoint is made only when something was added or no
     checkpoint exists yet (an interrupted run).
 
@@ -232,7 +247,6 @@ def init(root: Path, friend_name: str) -> list[str]:
     else:
         _git(root, "init", "-q")
     _set_identity(root, friend_name)
-    fresh_ignore = not (root / ".gitignore").exists()
     added = [_write_if_missing(root / dest, tmpl, friend_name) for dest, tmpl in LAYOUT]
     research = root / ".team" / "research"
     if not research.exists():
@@ -248,9 +262,8 @@ def init(root: Path, friend_name: str) -> list[str]:
         _write_new(obsidian, json.dumps(OBSIDIAN_SETTINGS, indent=2) + "\n")
         added.append(True)
     left_out: list[str] = []
-    if not _has_commits(root):
-        if not fresh_ignore:
-            _ensure_ignored(root, OBSIDIAN_VOLATILE)
+    if not _set_up_before(root):
+        _ensure_ignored(root, _template_ignore_lines())
         left_out = _leave_out_bulk(root)
         checkpoint(root, FIRST_CHECKPOINT)
     elif any(added):

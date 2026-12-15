@@ -124,7 +124,9 @@ def secrets_file(root: Path, target: Path) -> Checked:
     """A `<tool>/data/secrets.txt` inside the workspace, checked, or Refused."""
     resolved, info = _inside(root, target)
     rel = resolved.relative_to(root.resolve()).parts
-    if len(rel) != 3 or rel[1] != "data" or rel[2] != SECRETS_NAME:
+    # macOS's default file system ignores case, so Data/Secrets.TXT is the same file.
+    folded = [unicodedata.normalize("NFC", part).casefold() for part in rel]
+    if len(rel) != 3 or folded[1] != "data" or folded[2] != SECRETS_NAME:
         raise Refused("Only a tool's secrets file opens for editing, so nothing was opened.")
     return resolved, info
 

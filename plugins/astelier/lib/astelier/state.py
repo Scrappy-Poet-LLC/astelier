@@ -106,4 +106,19 @@ def follow_rename(folder: Path) -> bool:
         return False
     current["workspace"] = str(resolved)
     write(current)
+    _follow_in_profile(resolved)
     return True
+
+
+def _follow_in_profile(folder: Path) -> None:
+    """Point the profile's workspace at the renamed folder too; the record above is what
+    helpers trust, so a profile that can't be updated is left as it was."""
+    from datetime import datetime
+    from . import profile  # profile is only needed here
+    try:
+        p = profile.read()
+        if p is not None and p.workspace != str(folder):
+            p.workspace = str(folder)
+            profile.write(p, datetime.now().strftime("%Y%m%d-%H%M%S"))
+    except (OSError, ValueError, profile.UnreadableFile):
+        pass

@@ -161,6 +161,8 @@ class RenameTest(unittest.TestCase):
                             str(self.old)], capture_output=True, text=True,
                            env={**os.environ, **self.git_env})
         self.assertEqual(r.returncode, 0, r.stdout)
+        from astelier import profile
+        profile.write(profile.Profile(name="Ana", workspace=str(self.old)), "20260101-000000")
         for step in ("settings", "profile"):
             state.record_step(step, migrations.CURRENT)
         self.assertEqual(len(state.read()["workspace_id"]), 32)
@@ -173,6 +175,8 @@ class RenameTest(unittest.TestCase):
         self.assertEqual(r.stdout, "Astelier setup: done. Workspace: Ana's Studio.\n"
                                    "Astelier setup: workspace moved; record updated.\n")
         self.assertEqual(state.read()["workspace"], str(new))
+        from astelier import profile
+        self.assertEqual(profile.read().workspace, str(new))
         # Only once: the next session finds the record already right.
         self.assertEqual(self.cli(cwd=str(new)).stdout,
                          "Astelier setup: done. Workspace: Ana's Studio.\n")
