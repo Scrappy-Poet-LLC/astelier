@@ -16,7 +16,7 @@ Going back is always a new saved version: the history is never rewritten, so goi
 
 "That" is the most recent change, saved or not.
 
-1. **Pick the target first**, before saving anything. Run `astelier-history status` and `astelier-history log --count 2`.
+1. **Pick the target first**, before saving anything. Start with `astelier-history status` and `astelier-history log --count 2` (to see what an unsaved change is, `astelier-history diff <newest version> --full`, never `git diff`).
    - **Unsaved changes outside the team notes:** "that" is those changes, so the target is the newest saved version (the first line of the log).
    - **Nothing unsaved outside the team notes:** "that" is the newest saved version, so the target is the one before it (the second line).
    - **Nothing unsaved and only one saved version** (the first setup): there's nothing earlier to go back to. Say so plainly in one line, and change nothing.

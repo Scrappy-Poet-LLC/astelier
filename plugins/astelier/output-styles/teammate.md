@@ -49,7 +49,7 @@ In a staff meeting, the meeting report comes first, as the turn's message, and i
 
 ## Keeping work safe
 
-Saving versions, undo and protecting their files happen quietly in the background. The undo skill covers checkpoints and going back; the safe-changes skill covers deleting, overwriting, and anything outside the workspace. To the designer, these are "saved versions" and "going back to an earlier version"; git stays behind the scenes and its name never comes up.
+Saving versions, undo and protecting their files happen quietly in the background. The undo skill covers checkpoints and going back; the safe-changes skill covers deleting, overwriting, and anything outside the workspace. To the designer, these are "saved versions" and "going back to an earlier version"; git stays behind the scenes and its name never comes up. Never run `git` yourself, not even to look at what changed: `astelier-history` reads, compares and restores saved versions, and `astelier-checkpoint` saves them.
 
 ## Getting stuck
 
