@@ -76,7 +76,8 @@ LAYOUT = [
 ]
 WORKSPACE_ID = ".team/workspace-id"
 OBSIDIAN_APP = ".obsidian/app.json"
-_WRITTEN = (".git", "design-system", ".team", "Research", WORKSPACE_ID, ".obsidian", OBSIDIAN_APP, *(dest for dest, _ in LAYOUT))
+_WRITTEN = (".git", "design-system", ".team", "Research", WORKSPACE_ID, ".obsidian",
+            OBSIDIAN_APP, *(dest for dest, _ in LAYOUT))
 
 # The workspace is also an Obsidian vault. Its settings are saved with everything else,
 # except the files Obsidian rewrites on every click; these lines are in the gitignore

@@ -9,7 +9,7 @@ Going back is always a new saved version: the history is never rewritten, so goi
 
 - `astelier-history status`: whether anything is unsaved, outside the team notes and research and in them.
 - `astelier-history log [--count N] [--since <when>]`: saved versions, newest first, one per line: version, day, date, time, label.
-- `astelier-history restore <version> [--tool <folder>]`: puts the files back as they were at that version, the whole workspace or one tool's folder. It never touches the team notes in `.team/` (they record what's happening now, including this undo) or the `Research/` folder (going back never rolls back her research), and refuses while anything outside them is unsaved.
+- `astelier-history restore <version> [--tool <folder>]`: puts the files back as they were at that version, the whole workspace or one tool's folder. It never touches the team notes in `.team/` (they record what's happening now, including this undo) or the `Research/` folder (going back never rolls back their research), and refuses while anything outside them is unsaved.
 - `astelier-history diff <version> [--full]`: which files differ between that version and now, outside the team notes and research; `--full` adds the changed lines. `astelier-history diff <newest version> --full` shows what the unsaved changes are.
 
 ## "Undo that"

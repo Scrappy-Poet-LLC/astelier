@@ -5,7 +5,7 @@ friend's view. Every call goes through workspace.py's safe git invocation and re
 running nothing else, when the workspace's git config holds a setting outside the
 known-safe set. Team notes in `.team/` and the research in `Research/` are never restored:
 they record what's happening now, including the restore itself, and going back must not
-roll back her research.
+roll back the research.
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ TEAM = ".team"
 RESEARCH = "Research"
 # Folders that restore, diff and the unsaved-work check leave alone.
 KEPT = (TEAM, RESEARCH)
-_NOT_KEPT = tuple(f":(exclude,literal){name}" for name in KEPT)
+_NOT_KEPT = tuple(f":(exclude,icase,literal){name}" for name in KEPT)
 
 
 class Refused(Exception):
@@ -49,7 +49,7 @@ def _commit(root: Path, version: str) -> str:
 def _tool_name(tool: str) -> str:
     """A top-level tool folder's name, or Refused."""
     parts = Path(tool.strip().rstrip("/")).parts
-    if len(parts) != 1 or parts[0] in (".", "..", *KEPT, ".git") or parts[0].startswith("-"):
+    if len(parts) != 1 or parts[0].casefold() in (".", "..", ".git", *(k.casefold() for k in KEPT)) or parts[0].startswith("-"):
         raise Refused("Only one tool's folder can be restored on its own, so nothing was changed.")
     return parts[0]
 
@@ -67,7 +67,7 @@ def log(root: Path, since: str | None = None, count: int = 20) -> str:
 
 
 def unsaved(root: Path) -> tuple[list[str], list[str]]:
-    """Paths with unsaved changes: (outside the team notes and research, inside them)."""
+    """Paths with unsaved changes: (outside the team notes or research, inside them)."""
     root = _checked(root)
     listing = _git(root, "status", "--porcelain=v1", "-z", "--untracked-files=all")
     outside, team = [], []
@@ -78,14 +78,14 @@ def unsaved(root: Path) -> tuple[list[str], list[str]]:
         code, path = entry[:2], entry[3:]
         if code[0] in "RC":
             next(entries, None)  # the name it was renamed or copied from
-        (team if any(path == k or path.startswith(k + "/") for k in KEPT) else outside).append(path)
+        (team if any(path.casefold() == k.casefold() or path.casefold().startswith(k.casefold() + "/") for k in KEPT) else outside).append(path)
     return outside, team
 
 
 def status(root: Path) -> str:
     outside, team = unsaved(root)
-    lines = [f"Unsaved changes outside the team notes: {'yes' if outside else 'no'}",
-             f"Unsaved changes in the team notes: {'yes' if team else 'no'}"]
+    lines = [f"Unsaved changes outside the team notes or research: {'yes' if outside else 'no'}",
+             f"Unsaved changes in the team notes or research: {'yes' if team else 'no'}"]
     lines += [f"  {p}" for p in outside + team]
     return "\n".join(lines) + "\n"
 
@@ -94,7 +94,7 @@ def restore(root: Path, version: str, tool: str | None = None) -> None:
     """Put the workspace (or one tool's folder) back the way it was at `version`,
     leaving `.team/` and `Research/` alone. The caller then saves the result as a new version.
 
-    Refuses when there are unsaved changes outside the team notes: they'd be lost.
+    Refuses when there are unsaved changes outside the team notes or research: they'd be lost.
     """
     root = _checked(root)
     target = _commit(root, version)

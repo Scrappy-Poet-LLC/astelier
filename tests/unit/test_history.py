@@ -68,8 +68,8 @@ class HistoryTest(unittest.TestCase):
         self.assertEqual(sorted(outside), ["new tool/a.html", "timer/index.html"])
         r = self.run_cli("status")
         self.assertEqual(r.returncode, 0)
-        self.assertTrue(r.stdout.startswith("Unsaved changes outside the team notes: yes\n"
-                                            "Unsaved changes in the team notes: yes\n"))
+        self.assertTrue(r.stdout.startswith("Unsaved changes outside the team notes or research: yes\n"
+                                            "Unsaved changes in the team notes or research: yes\n"))
 
     def test_restore_whole_workspace_keeps_team_notes(self):
         first = self.versions()[2]
@@ -103,6 +103,21 @@ class HistoryTest(unittest.TestCase):
         history.restore(self.root, self.versions()[3])
         self.assertEqual(note.read_text(), "two")
         self.assertNotIn("Research", history.diff(self.root, self.versions()[3]))
+
+    def test_kept_folders_match_any_letter_case(self):
+        first = self.versions()[2]
+        lower = self.root / "research"
+        lower.mkdir(exist_ok=True)
+        (lower / "note.md").write_text("mine")
+        outside, kept = history.unsaved(self.root)
+        self.assertEqual(outside, [])
+        self.assertTrue(kept)
+        history.restore(self.root, first)
+        self.assertEqual((lower / "note.md").read_text(), "mine")
+        self.assertNotIn("note.md", history.diff(self.root, first))
+        for tool in ("research", "RESEARCH", ".TEAM"):
+            with self.assertRaises(history.Refused, msg=tool):
+                history.restore(self.root, self.versions()[1], tool)
 
     def test_restore_one_tool(self):
         added = self.versions()[1]
