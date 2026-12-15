@@ -189,6 +189,10 @@ def _profile(args) -> int:
         print("The plan can be pro, max, work or unsure.")
         return 2
     if args.editor is not None:
+        if show.runs_files(args.editor):
+            print("That app runs the files it opens, so notes can't open in it; "
+                  "nothing was changed.")
+            return 2
         if show.find_app(args.editor) is None:
             print("That app isn't installed on this Mac, so nothing was changed.")
             return 2

@@ -104,6 +104,18 @@ class ShowTest(unittest.TestCase):
         self.view("timer/Secrets.TXT")
         self.assertEqual(self.calls, [["-e", str(secrets.resolve())]])
 
+    def test_apps_that_run_files_are_never_used(self):
+        apps = self.with_apps()
+        for name in ("Terminal", "iTerm", "Shortcuts"):
+            (apps / f"{name}.app").mkdir(parents=True)
+        page = self.file("timer/README.md")
+        for name in ("Terminal", "TERMINAL.app", "iterm", "Shortcuts", " Script Editor "):
+            self.assertTrue(show.runs_files(name), name)
+            self.assertIsNone(show.find_app(name), name)
+            self.view("timer/README.md", app=name)
+        self.assertEqual(self.calls, [[str(page.resolve())]] * 5)
+        self.assertFalse(show.runs_files("Obsidian"))
+
     def test_find_app_takes_a_name_not_a_path(self):
         apps = self.with_apps()
         (apps / "iA Writer.app").mkdir(parents=True)

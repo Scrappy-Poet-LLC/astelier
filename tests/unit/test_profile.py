@@ -192,6 +192,16 @@ class PlanAndEditorTest(unittest.TestCase):
                                        "changed.\n", bad)
         self.assertEqual(profile.read().editor, "Notely")
 
+    def test_editor_refuses_apps_that_run_files(self):
+        self.app("Terminal")
+        self.app("Ghostty")
+        for bad in ("Terminal", "terminal.app", "Ghostty", "Script Editor", "Shortcuts"):
+            r = self.cli("--editor", bad)
+            self.assertEqual((r.returncode, r.stdout),
+                             (2, "That app runs the files it opens, so notes can't open in "
+                                 "it; nothing was changed.\n"), bad)
+        self.assertIsNone(profile.read())
+
     def test_editor_textedit_is_found_in_system_apps(self):
         if not Path("/System/Applications/TextEdit.app").is_dir():
             self.skipTest("no TextEdit on this machine")

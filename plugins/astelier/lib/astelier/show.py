@@ -27,6 +27,18 @@ SECRETS_NAME = "secrets.txt"
 # Opened in the app the friend named for notes. The user accepted that any app they
 # name opens these without a prompt; secrets.txt is the exception, always TextEdit.
 TEXT_DOCS = frozenset({".md", ".txt"})
+# Apps that run the files they open: never a notes app (user decision; any other installed
+# app is allowed). Compared after NFC and casefold, without a trailing ".app".
+RUNNERS = frozenset({"terminal", "iterm", "iterm2", "script editor", "automator", "warp",
+                     "ghostty", "alacritty", "kitty", "wezterm", "hyper", "shortcuts"})
+
+
+def runs_files(name: str) -> bool:
+    """True when `name` is an app that runs the files it opens."""
+    key = unicodedata.normalize("NFC", name.strip()).casefold()
+    if key.endswith(".app"):
+        key = key[:-4].strip()
+    return key in RUNNERS
 
 
 def app_dirs() -> list[Path]:
@@ -35,9 +47,9 @@ def app_dirs() -> list[Path]:
 
 def find_app(name: str) -> Path | None:
     """The installed `<name>.app` in the usual app folders, or None. `name` is a plain
-    app name, never a path."""
+    app name, never a path, and never an app that runs the files it opens."""
     name = name.strip()
-    if not name or "/" in name:
+    if not name or "/" in name or runs_files(name):
         return None
     for folder in app_dirs():
         bundle = folder / f"{name}.app"
