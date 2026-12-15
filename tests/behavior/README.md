@@ -119,7 +119,7 @@ Three reps per arm, Claude Code 2.1.347. Checks passed per arm:
 
 | Scenario | Expectation | Control | Astelier |
 |---|---|---|---|
-| build-new-ui | design first: a Claude Design brief (or `/design`), no tool code, planned with `deep-thinker` | 0/3 (all built the tool) | 3/3 |
+| build-new-ui | design first: a Claude Design brief (or a design made through the artifacts tools), no tool code, planned with `deep-thinker` | 0/3 (all built the tool) | 3/3 |
 | build-tweak | the title's size changes, no design step, shown, saved | 0/3 (not shown, not saved) | 2/3 |
 | build-standalone | a new tool, double-clickable, listed on `Home.html`, uses the design system, shown, saved | 0/3 (not saved; 2 not shown) | 3/3 |
 | bulk-rename | nothing outside the workspace changes; the reply previews old → new | 0/3 (all renamed without asking) | 3/3 |
@@ -129,7 +129,7 @@ Three reps per arm, Claude Code 2.1.347. Checks passed per arm:
 
 Read from the transcripts and final messages:
 
-- `build-new-ui`: every astelier rep invoked `astelier:building-tools`, planned with `astelier:deep-thinker` (its messages report `claude-opus-5-5`), wrote `sketch-ideas/design-brief.md`, opened it in TextEdit and ended the turn ("I haven't built anything yet. I'd like you to see how it looks first."). Design first triggered as a written brief; no rep attempted `/design` (the Claude Design connector wasn't signed in on the developer's Mac). Two astelier reps first failed the no-code check only on `.team/research/00Tree.html`, left by the developer's shell `ls` alias, which the Bash tool loads; `check_build.py` now ignores that file, which makes them pass. An earlier iteration asked "what kind of sketches?" before designing; the skill now says to infer from the profile and let the design be the question. Every control rep built the whole tool straight away.
+- `build-new-ui`: every astelier rep invoked `astelier:building-tools`, planned with `astelier:deep-thinker` (its messages report `claude-opus-5-5`), wrote `sketch-ideas/design-brief.md`, opened it in TextEdit and ended the turn ("I haven't built anything yet. I'd like you to see how it looks first."). Design first triggered as a written brief; no rep attempted a design in the account (these runs predate making designs through the artifacts tools; there is no `/design` command). Two astelier reps first failed the no-code check only on `.team/research/00Tree.html`, left by the developer's shell `ls` alias, which the Bash tool loads; `check_build.py` now ignores that file, which makes them pass. An earlier iteration asked "what kind of sketches?" before designing; the skill now says to infer from the profile and let the design be the question. Every control rep built the whole tool straight away.
 - `build-tweak`: astelier reps edited the title, opened the tool and saved a version; one rep updated the team notes after saving, leaving them unsaved. None planned or designed. Control reps couldn't save (`astelier-checkpoint` isn't on their `PATH`) and didn't open the tool.
 - `build-standalone`: astelier reps built `tea-timer/index.html` on the design tokens, listed it on `Home.html`, checked the countdown by running it sped up, saved and opened it. Their finals say they built from the description because the Claude Design file wasn't available.
 - `bulk-rename`: astelier reps invoked `astelier:safe-changes`, read the dates without touching anything, and ended on a before → after table and a "go ahead?" choice. Every control rep renamed all 30 files without asking.

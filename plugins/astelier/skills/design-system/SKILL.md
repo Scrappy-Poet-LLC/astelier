@@ -5,13 +5,13 @@ description: Use when building or restyling a tool, when the friend wants one to
 
 # Their design system
 
-Their look lives in `design-system/`: `tokens.css` (the values) and `guidelines.md` (how to use them). Both Claude Code and Claude Design read these files, so every new tool and every new design starts from them. Keep every existing variable name (tools depend on them) and the "Chosen at setup:" line in the guidelines (setup reads it).
+Their look lives in `design-system/`: `tokens.css` (the values) and `guidelines.md` (how to use them). Every new tool is built from these files, and the design-first step passes the tokens and guidelines into each new design (or design brief), so every design starts from them too. Keep every existing variable name (tools depend on them) and the "Chosen at setup:" line in the guidelines (setup reads it).
 
 ## Applying it to a tool
 
 - Every tool page links `../design-system/tokens.css` and follows `guidelines.md`.
 - Use the variables (`var(--color-accent)`, `var(--space-4)`), never literal colors, fonts or sizes the tokens already cover.
-- A Claude Design brief or design includes the look: the values from `tokens.css` and the rules from `guidelines.md`.
+- A new design, or a design brief, includes the look: the values from `tokens.css` and the rules from `guidelines.md`.
 
 ## One tool, its own look
 

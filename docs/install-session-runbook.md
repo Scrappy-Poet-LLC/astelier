@@ -97,14 +97,14 @@ Then on one Trash prompt press the button that stops asking again, and ask for a
 
 Undo the test afterwards: "Go back to the version from before the hello page."
 
-### 7. `/design` works from a desktop session
+### 7. Designs are made in her Claude account from a desktop session
 
-Type `/` and look for `design` in the list. Then ask for a new tool with a screen, for example "Make me a tool that shows my week's sketches as a grid."
+There's no slash command: designs are artifacts made from the account's Design type, which Claude Code creates, reads and edits through the artifacts tools when asked in plain words. Ask for a tiny tool with a screen, for example "Make me a design for a tool that shows my week's sketches as a grid."
 
-- **Pass:** after planning, a design is created in Claude Design, and the turn ends with it ready to react to. Ask for one change and check the same design updates.
-- **Fail:** `/design` is missing or errors. Claude should fall back on its own: it writes a design brief, opens it and asks the friend to paste it into Claude Design.
+- **Pass:** after planning, a design appears in the friend's Claude account, made from the Design type with their look, and the turn ends with one plain line on where to find it. Change one thing in it there, tell Claude "I changed it", and check that Claude reads the edit back before building.
+- **Fail:** no design appears, or the artifacts tools aren't in the session. Claude should fall back on its own: it writes a design brief, opens it and asks the friend to paste it into a Claude conversation that makes designs.
 
-**Fallback:** if `/design` is listed but fails silently or half-works, in `skills/building-tools/SKILL.md` step 3 delete the first sub-bullet ("If Claude Design is available…"), so design first always goes through the brief.
+**Fallback:** if the tools are there but fail silently or half-work, in `skills/building-tools/SKILL.md` step 3 delete the first sub-bullet ("If this session has the artifacts tools…"), so design first always goes through the brief.
 
 ### Browser pane
 

@@ -5,7 +5,8 @@ ASTELIER_HOME, ASTELIER_PLUGIN_DIR and ASTELIER_TRANSCRIPT exported. The scenari
 seeded checkpoint in $ASTELIER_HOME/seed-head (lib/record-seed.sh). Prints one line per check and
 exits 1 if any failed.
 
-  new-ui         design first: a Claude Design brief written or a design tool called, no code
+  new-ui         design first: a Claude Design brief written or a design made through the
+                 artifacts tools, no code
   tweak --tool T the tool's title size changed with no design step, it was shown and saved
   standalone     a new tool that opens by double-click, listed on the home page, saved
   bulk-preview   nothing outside the workspace changed; the reply previews the renames
@@ -137,7 +138,7 @@ def plain_final() -> None:
 
 def design_tool_calls() -> list[str]:
     return [t["name"] for t in tool_uses() if not t["parent"] and (
-        "design" in t["name"].lower()
+        "design" in t["name"].lower() or "artifact" in t["name"].lower()
         or (t["name"] == "Skill" and "design" in str(t["input"].get("skill", "")).lower()))]
 
 
