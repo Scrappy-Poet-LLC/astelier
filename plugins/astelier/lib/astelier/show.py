@@ -1,9 +1,11 @@
 """Open a file from the friend's workspace for them to see, and nothing else.
 
 Opening runs without a permission prompt, so only plain documents inside the
-workspace are opened, with no flags: never an app, a script, a URL or a file
-outside it. Text documents open in TextEdit, as does a tool's secrets file, the
-one file opened for the friend to edit (to paste a key into).
+workspace are opened: never an app, a script, a URL or a file outside it. Text
+documents open in the friend's notes app when it's installed, otherwise TextEdit.
+A tool's secrets file, the one file opened for them to edit (to paste a key into),
+always opens in TextEdit: a notes app such as Obsidian may sync its files, and
+keys must stay on the Mac.
 """
 
 from __future__ import annotations
@@ -14,13 +16,37 @@ import subprocess
 from pathlib import Path
 from typing import Callable, Sequence, Tuple
 
+from . import paths
+
 Checked = Tuple[Path, os.stat_result]
 
 VIEWABLE = frozenset({".html", ".htm", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".pdf",
                       ".csv", ".txt", ".md"})
 SECRETS_NAME = "secrets.txt"
-# Text documents open in TextEdit: the default app for .md may be an editor for code (Xcode).
-TEXT_EDIT = frozenset({".md", ".txt"})
+# Text documents open in the friend's notes app, or TextEdit: the default app for .md
+# may be an editor for code (Xcode).
+TEXT_DOCS = frozenset({".md", ".txt"})
+# Apps that run what they open; never a notes app.
+_RUNNERS = frozenset({"terminal", "script editor", "automator", "iterm", "iterm2", "warp",
+                      "ghostty", "alacritty", "kitty", "wezterm", "hyper"})
+
+
+def app_dirs() -> list[Path]:
+    return [Path("/Applications"), Path("/System/Applications"), paths.home() / "Applications"]
+
+
+def find_app(name: str) -> Path | None:
+    """The installed `<name>.app` in the usual app folders, or None. Only a plain app
+    name is accepted, and never an app that runs what it opens."""
+    name = name.strip()
+    if (not name or "/" in name or name.startswith(".") or name.lower().endswith(".app")
+            or name.lower() in _RUNNERS):
+        return None
+    for folder in app_dirs():
+        bundle = folder / f"{name}.app"
+        if bundle.is_dir():
+            return bundle
+    return None
 
 
 class Refused(Exception):
@@ -85,13 +111,19 @@ def _run_open(args: Sequence[str]) -> None:
 
 
 def show(root: Path, target: Path, edit: bool = False,
-         opener: Callable[[Sequence[str]], None] = _run_open) -> Path:
-    """Opens target (resolved against root when relative) and returns its resolved path."""
+         opener: Callable[[Sequence[str]], None] = _run_open, text_app: str = "") -> Path:
+    """Opens target (resolved against root when relative) and returns its resolved path.
+    `text_app` names the friend's notes app; it's checked again here, and TextEdit
+    stands in when it's missing."""
     target = target if target.is_absolute() else root / target
     if edit:
         resolved = _still_the_same(secrets_file(root, target))
         opener(["-e", str(resolved)])
     else:
         resolved = _still_the_same(viewable(root, target))
-        opener(["-e", str(resolved)] if resolved.suffix.lower() in TEXT_EDIT else [str(resolved)])
+        if resolved.suffix.lower() not in TEXT_DOCS:
+            opener([str(resolved)])
+        else:
+            app = find_app(text_app) if text_app else None
+            opener(["-a", str(app), str(resolved)] if app else ["-e", str(resolved)])
     return resolved

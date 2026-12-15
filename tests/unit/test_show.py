@@ -46,13 +46,57 @@ class ShowTest(unittest.TestCase):
         self.open_(str(page))
         self.assertEqual(self.calls, [[str(page.resolve())]])
 
-    def test_text_documents_open_in_textedit(self):
+    def test_text_documents_open_in_textedit_without_a_notes_app(self):
         # Xcode may own .md, which would open it in an editor for code.
         for rel in ("timer/README.md", "timer/notes.TXT"):
             page = self.file(rel)
             self.calls.clear()
             self.open_(rel)
             self.assertEqual(self.calls, [["-e", str(page.resolve())]], rel)
+
+    def with_apps(self):
+        apps = self.base / "Apps"
+        patcher = mock.patch.object(show, "app_dirs", lambda: [apps])
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        return apps
+
+    def test_text_documents_open_in_the_chosen_notes_app(self):
+        bundle = self.with_apps() / "Obsidian.app"
+        bundle.mkdir(parents=True)
+        page = self.file("timer/README.md")
+        show.show(self.root, Path("timer/README.md"), opener=self.calls.append,
+                  text_app="Obsidian")
+        self.assertEqual(self.calls, [["-a", str(bundle), str(page.resolve())]])
+
+    def test_falls_back_to_textedit_when_the_notes_app_is_gone(self):
+        self.with_apps()
+        page = self.file("timer/README.md")
+        show.show(self.root, Path("timer/README.md"), opener=self.calls.append,
+                  text_app="Obsidian")
+        self.assertEqual(self.calls, [["-e", str(page.resolve())]])
+
+    def test_pages_ignore_the_notes_app(self):
+        (self.with_apps() / "Obsidian.app").mkdir(parents=True)
+        page = self.file("timer/index.html")
+        show.show(self.root, Path("timer/index.html"), opener=self.calls.append,
+                  text_app="Obsidian")
+        self.assertEqual(self.calls, [[str(page.resolve())]])
+
+    def test_secrets_stay_in_textedit_with_a_notes_app(self):
+        (self.with_apps() / "Obsidian.app").mkdir(parents=True)
+        secrets = self.file("timer/data/secrets.txt")
+        show.show(self.root, Path("timer/data/secrets.txt"), edit=True,
+                  opener=self.calls.append, text_app="Obsidian")
+        self.assertEqual(self.calls, [["-e", str(secrets.resolve())]])
+
+    def test_find_app_refuses_paths_and_runners(self):
+        apps = self.with_apps()
+        for name in ("Terminal", "Notely"):
+            (apps / f"{name}.app").mkdir(parents=True)
+        self.assertEqual(show.find_app("Notely"), apps / "Notely.app")
+        for bad in ("Terminal", "terminal", "../Apps/Notely", "Notely.app", "", ".x", "Nope"):
+            self.assertIsNone(show.find_app(bad), bad)
 
     def test_runnable_files_refused(self):
         for rel in ("timer/run.command", "timer/run.sh", "timer/Timer.app", "timer/x.terminal"):

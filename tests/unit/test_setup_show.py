@@ -9,6 +9,7 @@ from pathlib import Path
 
 from astelier import NAME, profile
 
+SYSTEM_OBSIDIAN = "yes" if Path("/Applications/Obsidian.app").is_dir() else "no"
 SCRIPT = Path(__file__).resolve().parents[2] / "plugins" / "astelier" / "bin" / "astelier-setup"
 
 
@@ -33,7 +34,8 @@ class SetupShowTest(unittest.TestCase):
     def test_fresh_home(self):
         r = self.show()
         self.assertEqual(r.returncode, 0, r.stdout)
-        self.assertEqual(r.stdout, "No saved choices yet.\nNo notes of their own for Claude.\n")
+        self.assertEqual(r.stdout, f"No saved choices yet.\nObsidian installed: {SYSTEM_OBSIDIAN}\n"
+                                   "No notes of their own for Claude.\n")
 
     def test_saved_choices_listed(self):
         profile.write(profile.Profile("Ana", "casual", "teach-me", ["lighting", "furniture"],
@@ -44,6 +46,17 @@ class SetupShowTest(unittest.TestCase):
                       "Saved interests: lighting; furniture\n", r.stdout)
         # The pack's own import block isn't the friend's notes.
         self.assertIn("No notes of their own for Claude.\n", r.stdout)
+
+    def test_plan_and_editor_listed(self):
+        profile.write(profile.Profile("Ana", plan="work", editor="Obsidian"), "20260101-000000")
+        out = self.show().stdout
+        self.assertIn("Saved plan: work\nSaved notes app: Obsidian\n", out)
+
+    @unittest.skipIf(SYSTEM_OBSIDIAN == "yes", "Obsidian is installed for everyone here")
+    def test_obsidian_installed_reported(self):
+        self.assertIn("Obsidian installed: no\n", self.show().stdout)
+        (self.home / "Applications" / "Obsidian.app").mkdir(parents=True)
+        self.assertIn("Obsidian installed: yes\n", self.show().stdout)
 
     def test_own_notes_shown_without_astelier_block(self):
         self.claude_md.parent.mkdir(parents=True)

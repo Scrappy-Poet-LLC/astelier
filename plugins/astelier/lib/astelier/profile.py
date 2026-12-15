@@ -17,6 +17,10 @@ _EXPLAIN_PROSE = {
     "a-little": "a little, one plain sentence of why when it helps",
     "teach-me": "teach me, walk through the reasoning in plain words",
 }
+# The friend's Claude plan, learned at onboarding; "" until they've said.
+PLANS = ("pro", "max", "work", "unsure")
+_PLAN_PROSE = {"pro": "Pro", "max": "Max", "work": "through their work",
+               "unsure": "not sure which"}
 _START = f"<!-- {NAME}:start -->"
 _END = f"<!-- {NAME}:end -->"
 BLOCK = f"{_START}\n@~/.claude/{NAME}/profile.md\n{_END}\n"
@@ -35,6 +39,8 @@ class Profile:
     explain: str = "a-little"
     interests: list[str] = field(default_factory=list)
     workspace: str = ""
+    plan: str = ""
+    editor: str = ""
 
 
 class UnreadableFile(Exception):
@@ -76,6 +82,10 @@ def render(p: Profile) -> str:
     interests = [_one_line(i) for i in p.interests if _one_line(i)]
     if interests:
         lines.append(f"They're into: {', '.join(interests)}.")
+    if p.plan in PLANS:
+        lines.append(f"Their Claude plan: {_PLAN_PROSE[p.plan]}.")
+    if _one_line(p.editor):
+        lines.append(f"They read notes and text in {_no_imports(_one_line(p.editor))}.")
     if _one_line(p.workspace):
         lines.append(f"Their workspace folder is called {_no_imports(_one_line(p.workspace))}.")
     return "\n".join(lines) + "\n"
@@ -92,8 +102,10 @@ def read() -> Profile | None:
         explain = d.get("explain", "a-little")
         if explain not in EXPLAIN_LEVELS or not isinstance(interests, list):
             return None
+        plan = d.get("plan", "")
         return Profile(str(d.get("name", "")), str(d.get("tone", "")), explain,
-                       [str(i) for i in interests], str(d.get("workspace", "")))
+                       [str(i) for i in interests], str(d.get("workspace", "")),
+                       plan if plan in PLANS else "", str(d.get("editor", "")))
     except (OSError, ValueError):
         return None
 
@@ -156,8 +168,11 @@ def write(p: Profile, stamp: str) -> None:
     """
     if p.explain not in EXPLAIN_LEVELS:
         raise ValueError(p.explain)
+    if p.plan and p.plan not in PLANS:
+        raise ValueError(p.plan)
     p = Profile(clean_text(p.name), clean_text(p.tone), p.explain,
-                [c for c in (clean_text(i) for i in p.interests) if c], p.workspace)
+                [c for c in (clean_text(i) for i in p.interests) if c], p.workspace,
+                p.plan, clean_text(p.editor))
     claude_md = claude_md_path()
     existing = _read_text(claude_md)
     backup.backup(profile_path(), stamp)

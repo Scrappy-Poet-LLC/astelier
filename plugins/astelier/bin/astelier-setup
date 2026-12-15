@@ -12,7 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "lib"))
 
-from astelier import migrations, paths, profile, settings, state, status, workspace  # noqa: E402
+from astelier import migrations, paths, profile, settings, show, state, status, workspace  # noqa: E402
 
 
 def _stamp() -> str:
@@ -38,6 +38,8 @@ def main(argv=None) -> int:
     pr.add_argument("--explain")
     pr.add_argument("--interest", action="append", dest="interests")
     pr.add_argument("--workspace")
+    pr.add_argument("--plan")
+    pr.add_argument("--editor")
     w = sub.add_parser("workspace", help="create your workspace folder")
     w.add_argument("root")
     sub.add_parser("show", help="print your saved choices and your own notes for Claude")
@@ -106,6 +108,9 @@ def _show() -> int:
         print(f"Saved tone: {p.tone}")
         print(f"Saved explaining: {p.explain}")
         print(f"Saved interests: {'; '.join(p.interests)}")
+        print(f"Saved plan: {p.plan}")
+        print(f"Saved notes app: {p.editor}")
+    print(f"Obsidian installed: {'yes' if show.find_app('Obsidian') else 'no'}")
     if status.icloud_risk(Path.cwd()):
         print("This folder may be synced by iCloud.")
     try:
@@ -179,13 +184,21 @@ def _profile(args) -> int:
     if args.explain is not None and args.explain not in profile.EXPLAIN_LEVELS:
         print("Explaining can be just-do-it, a-little or teach-me.")
         return 2
+    if args.plan is not None and args.plan not in profile.PLANS:
+        print("The plan can be pro, max, work or unsure.")
+        return 2
+    if args.editor is not None:
+        if show.find_app(args.editor) is None:
+            print("That app isn't installed on this Mac, so nothing was changed.")
+            return 2
+        args.editor = args.editor.strip()
     if args.workspace is not None:
         root = _workspace_root(args.workspace)
         if root is None:
             return 2
         args.workspace = str(root)
     p = profile.read() or profile.Profile()
-    for key in ("name", "tone", "explain", "workspace"):
+    for key in ("name", "tone", "explain", "workspace", "plan", "editor"):
         value = getattr(args, key)
         if value is not None:
             setattr(p, key, value)
