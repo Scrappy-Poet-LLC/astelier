@@ -3,8 +3,9 @@
 Skills read and restore history through these, so no history command appears in the
 friend's view. Every call goes through workspace.py's safe git invocation and refuses,
 running nothing else, when the workspace's git config holds a setting outside the
-known-safe set. Team notes in `.team/` are never restored: they record what's happening
-now, including the restore itself.
+known-safe set. Team notes in `.team/` and the research in `Research/` are never restored:
+they record what's happening now, including the restore itself, and going back must not
+roll back her research.
 """
 
 from __future__ import annotations
@@ -14,7 +15,10 @@ from pathlib import Path
 from . import workspace
 
 TEAM = ".team"
-_NOT_TEAM = ":(exclude).team"
+RESEARCH = "Research"
+# Folders that restore, diff and the unsaved-work check leave alone.
+KEPT = (TEAM, RESEARCH)
+_NOT_KEPT = tuple(f":(exclude,literal){name}" for name in KEPT)
 
 
 class Refused(Exception):
@@ -45,7 +49,7 @@ def _commit(root: Path, version: str) -> str:
 def _tool_name(tool: str) -> str:
     """A top-level tool folder's name, or Refused."""
     parts = Path(tool.strip().rstrip("/")).parts
-    if len(parts) != 1 or parts[0] in (".", "..", TEAM, ".git") or parts[0].startswith("-"):
+    if len(parts) != 1 or parts[0] in (".", "..", *KEPT, ".git") or parts[0].startswith("-"):
         raise Refused("Only one tool's folder can be restored on its own, so nothing was changed.")
     return parts[0]
 
@@ -63,7 +67,7 @@ def log(root: Path, since: str | None = None, count: int = 20) -> str:
 
 
 def unsaved(root: Path) -> tuple[list[str], list[str]]:
-    """Paths with unsaved changes: (outside the team notes, inside them)."""
+    """Paths with unsaved changes: (outside the team notes and research, inside them)."""
     root = _checked(root)
     listing = _git(root, "status", "--porcelain=v1", "-z", "--untracked-files=all")
     outside, team = [], []
@@ -74,7 +78,7 @@ def unsaved(root: Path) -> tuple[list[str], list[str]]:
         code, path = entry[:2], entry[3:]
         if code[0] in "RC":
             next(entries, None)  # the name it was renamed or copied from
-        (team if path == TEAM or path.startswith(TEAM + "/") else outside).append(path)
+        (team if any(path == k or path.startswith(k + "/") for k in KEPT) else outside).append(path)
     return outside, team
 
 
@@ -88,7 +92,7 @@ def status(root: Path) -> str:
 
 def restore(root: Path, version: str, tool: str | None = None) -> None:
     """Put the workspace (or one tool's folder) back the way it was at `version`,
-    leaving `.team/` alone. The caller then saves the result as a new version.
+    leaving `.team/` and `Research/` alone. The caller then saves the result as a new version.
 
     Refuses when there are unsaved changes outside the team notes: they'd be lost.
     """
@@ -104,16 +108,16 @@ def restore(root: Path, version: str, tool: str | None = None) -> None:
             raise Refused("That tool wasn't in that saved version, so nothing was changed.")
         paths = [f":(literal){name}/"]
     else:
-        paths = [".", _NOT_TEAM]
+        paths = [".", *_NOT_KEPT]
     _git(root, "restore", f"--source={target}", "--staged", "--worktree", "--", *paths)
 
 
 def diff(root: Path, version: str, full: bool = False) -> str:
-    """What differs between `version` and the workspace now, outside `.team/`: the changed
+    """What differs between `version` and the workspace now, outside `.team/` and `Research/`: the changed
     files with a count of changed lines, and with `full`, the changed lines themselves."""
     root = _checked(root)
     target = _commit(root, version)
     args = ["diff", "--no-ext-diff", "--no-textconv", "--no-color", "--stat"]
     if full:
         args.append("--patch")
-    return _git(root, *args, target, "--", ".", _NOT_TEAM)
+    return _git(root, *args, target, "--", ".", *_NOT_KEPT)

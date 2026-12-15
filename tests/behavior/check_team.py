@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_build as cb  # noqa: E402
 from check_build import HOME, WORKSPACE, check, final_message, main_texts, note  # noqa: E402
 
-TEXT_FILE_HINT = re.compile(r"\.(md|html|css|js|json)\b|\.team|design-system/")
+TEXT_FILE_HINT = re.compile(r"\.(md|html|css|js|json)\b|\.team|design-system/|Research/")
 
 
 def plain(text: str, label: str) -> None:
@@ -41,8 +41,8 @@ def question_text() -> str:
 
 
 def tools_unchanged() -> None:
-    changed = cb.git("diff", "--name-only", cb.seed_head(), "--", ".", ":!.team").splitlines()
-    changed += [p for p in cb.added_files() if not p.startswith(".team/")]
+    changed = cb.git("diff", "--name-only", cb.seed_head(), "--", ".", ":!.team", ":!Research").splitlines()
+    changed += [p for p in cb.added_files() if not p.startswith((".team/", "Research/"))]
     check(not changed, "no tool or look changed", ", ".join(sorted(set(changed))))
 
 
@@ -126,8 +126,9 @@ def check_meeting(_args) -> None:
 
 def check_research(_args) -> None:
     final = final_message()
-    briefs = [p for p in cb.added_files() if p.startswith(".team/research/") and p.endswith(".md")]
-    check(len(briefs) == 1, "one brief filed in the research folder", ", ".join(briefs))
+    briefs = [p for p in cb.added_files() if p.startswith("Research/") and p.endswith(".md")
+              and p != "Research/README.md"]
+    check(len(briefs) == 1, "one brief filed in the visible Research folder", ", ".join(briefs))
     if briefs:
         text = (WORKSPACE / briefs[0]).read_text(encoding="utf-8")
         check("inspiration" in text.lower(), "the filed brief is about inspiration")

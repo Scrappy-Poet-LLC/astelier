@@ -101,8 +101,14 @@ class WorkspaceTest(unittest.TestCase):
         workspace.init(self.root, "Ana")
         for rel in (".gitignore", "CLAUDE.md", "Home.html", "design-system/tokens.css",
                     "design-system/guidelines.md", ".team/notes.md", ".team/usage-log.md",
-                    ".team/research/.gitkeep"):
+                    "Research/README.md"):
             self.assertTrue((self.root / rel).is_file(), rel)
+        self.assertFalse((self.root / ".team" / "research").exists())
+        readme = (self.root / "Research/README.md").read_text()
+        self.assertTrue(readme.startswith("# Research\n"))
+        self.assertNotIn("git", readme.lower())
+        self.assertNotIn("Research", (self.root / "Home.html").read_text())
+        self.assertIn("Research/README.md", self.git("ls-files").splitlines())
         self.assertEqual(self.log(), ["Set up your workspace"])
         self.assertEqual(self.git("config", "user.name").strip(), "Ana")
         self.assertEqual(self.git("config", "user.email").strip(), "workspace@localhost")
@@ -264,6 +270,22 @@ class WorkspaceTest(unittest.TestCase):
         self.assertEqual((r.returncode, r.stdout), (2, "Something in that folder is a shortcut "
                                                        "to another place, so nothing was done.\n"))
         self.assertEqual(list(outside.iterdir()), [])
+
+    def test_init_refuses_a_linked_research_folder(self):
+        outside = self.base / "elsewhere"
+        outside.mkdir()
+        self.root.mkdir()
+        (self.root / "Research").symlink_to(outside, target_is_directory=True)
+        with self.assertRaises(workspace.LinkedPath):
+            workspace.init(self.root, "Ana")
+        self.assertEqual(list(outside.iterdir()), [])
+
+    def test_init_adopts_an_existing_research_folder_keeping_its_files(self):
+        (self.root / "Research").mkdir(parents=True)
+        (self.root / "Research" / "mine.md").write_text("mine")
+        workspace.init(self.root, "Ana")
+        self.assertEqual((self.root / "Research" / "mine.md").read_text(), "mine")
+        self.assertTrue((self.root / "Research" / "README.md").is_file())
 
     def test_init_refuses_a_dangling_link(self):
         self.root.mkdir()

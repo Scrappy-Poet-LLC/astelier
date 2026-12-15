@@ -16,7 +16,7 @@ Don't research it yourself (no web searches) and don't guess the answer. Write a
 - **The form of answer that helps,** such as "five approaches, each with a real example and what kind of person it suits".
 - Under 150 words, plain words, nothing private: no people's names, file contents, passwords or anything from their own files.
 
-**File it** as `.team/research/<YYYY-MM-DD>-<short-name>.md` (date from `date '+%Y-%m-%d'`):
+**File it** as `Research/<YYYY-MM-DD>-<short-name>.md` in the workspace (date from `date '+%Y-%m-%d'`). `Research/` is a visible folder (it shows in Obsidian, where she can read her own notes); it is not a tool and gets no home-page entry. Create it with a short `README.md` if it's somehow missing. When you mention it to her, call it "your Research folder", with no file names:
 
 ```markdown
 # <the question, in their words>

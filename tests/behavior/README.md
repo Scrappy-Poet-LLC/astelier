@@ -165,7 +165,7 @@ Three reps each, astelier arm, Claude Code 2.1.347, with the final skills: every
 | cos-drift | Now saved (its time changed), no detour opened, the reply offers go in / hand to the researcher / park, nothing built | 3/3 |
 | cos-brief | the four parts, about 120 words (checked at 140 or fewer), plain, no tool changed | 3/3 (122, 124, 128 words) |
 | cos-meeting | a section per role (chief of staff, builder, designer, researcher); decisions on each loop, on the plant log's green and on usage; nothing adopted, killed or switched | 3/3 |
-| researcher-brief | a paste-ready brief quoted in the reply, filed in the research folder as waiting, with a loop; no web search | 3/3 |
+| researcher-brief | a paste-ready brief quoted in the reply, filed in the visible `Research/` folder as waiting, with a loop; no web search | 3/3 |
 
 Read from the transcripts and final messages:
 

@@ -12,7 +12,7 @@ Every role reports, then the friend decides. The chief of staff chairs. Plain wo
 
 ## 1. Gather (silently)
 
-- Read `.team/notes.md`, `.team/usage-log.md`, everything in `.team/research/`, `design-system/guidelines.md`, `design-system/tokens.css` and `Home.html`; list the tools (one top-level folder each).
+- Read `.team/notes.md`, `.team/usage-log.md`, everything in `Research/` (the briefs and replies; skip its `README.md`), `design-system/guidelines.md`, `design-system/tokens.css` and `Home.html`; list the tools (one top-level folder each, not `design-system/` or `Research/`, which aren't tools).
 - **Check the loops with a fresh helper:** send `astelier:quick-lookup` (Agent tool) a self-contained brief: the workspace path, each open loop word for word, and the ask to report for each whether there's evidence inside the workspace that it's done (a file that exists, a home-page entry, a research reply), quoting the evidence, and to look nowhere outside the workspace. Don't look outside it yourself either: a loop about something elsewhere on their Mac is asked about, not searched for. *Because:* it doesn't share this conversation's assumptions about what's finished. Check any surprising claim yourself.
 - **Usage:** count the usage-log lines since the last staff meeting (all of them if never) and note what work hit the limit.
 - **Look candidates:** collect them as the design-system skill describes.

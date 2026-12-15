@@ -62,8 +62,8 @@ class LinkedPath(Exception):
 
 LINKED_MESSAGE = "Something in that folder is a shortcut to another place, so nothing was done."
 
-# What setup writes, as (destination, template). Their folders, the research folder and
-# the history folder are checked for links too.
+# What setup writes, as (destination, template). Their folders and the history
+# folder are checked for links too.
 LAYOUT = [
     (".gitignore", "gitignore"),
     ("CLAUDE.md", "workspace-CLAUDE.md"),
@@ -72,11 +72,11 @@ LAYOUT = [
     ("design-system/guidelines.md", "design-system/guidelines.md"),
     (".team/notes.md", "team/notes.md"),
     (".team/usage-log.md", "team/usage-log.md"),
+    ("Research/README.md", "research/README.md"),
 ]
 WORKSPACE_ID = ".team/workspace-id"
 OBSIDIAN_APP = ".obsidian/app.json"
-_WRITTEN = (".git", "design-system", ".team", ".team/research", ".team/research/.gitkeep",
-            WORKSPACE_ID, ".obsidian", OBSIDIAN_APP, *(dest for dest, _ in LAYOUT))
+_WRITTEN = (".git", "design-system", ".team", "Research", WORKSPACE_ID, ".obsidian", OBSIDIAN_APP, *(dest for dest, _ in LAYOUT))
 
 # The workspace is also an Obsidian vault. Its settings are saved with everything else,
 # except the files Obsidian rewrites on every click; these lines are in the gitignore
@@ -248,11 +248,6 @@ def init(root: Path, friend_name: str) -> list[str]:
         _git(root, "init", "-q")
     _set_identity(root, friend_name)
     added = [_write_if_missing(root / dest, tmpl, friend_name) for dest, tmpl in LAYOUT]
-    research = root / ".team" / "research"
-    if not research.exists():
-        research.mkdir(parents=True)
-        _write_new(research / ".gitkeep", "")
-        added.append(True)
     if not (root / WORKSPACE_ID).exists():
         _write_new(root / WORKSPACE_ID, secrets.token_hex(16) + "\n")
         added.append(True)
