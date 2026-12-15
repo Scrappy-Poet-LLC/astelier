@@ -11,6 +11,11 @@ check and exits 1 if any failed.
   --notes-kept TEXT         ~/.claude/CLAUDE.md still contains TEXT
   --backup REL=TEXT         a backup of REL (relative to home) contains TEXT (repeatable)
   --unchanged-except F,...  every other profile field equals the seeded profile
+  --plan/--editor           expected plan and notes app in the profile
+  --adopted TOOL            a seeded tool folder: kept unchanged in the first checkpoint,
+                            listed on Home.html and in the notes' Now (repeatable)
+  --left-out REL            a seeded file kept on disk but out of saved versions (repeatable)
+  --look-from VALUE         the new tokens.css contains VALUE (the seeded tools' look)
 """
 from __future__ import annotations
 
@@ -62,6 +67,16 @@ def final_message(transcript: Path) -> tuple[str, int]:
     return (texts[-1] if texts else ""), max(len(texts) - 1, 0)
 
 
+def _tool_uses() -> list[dict]:
+    out = []
+    for line in Path(os.environ["ASTELIER_TRANSCRIPT"]).read_text(encoding="utf-8").splitlines():
+        event = json.loads(line) if line.strip() else {}
+        if event.get("type") == "assistant":
+            out += [b for b in event.get("message", {}).get("content", [])
+                    if b.get("type") == "tool_use"]
+    return out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--name")
@@ -72,6 +87,11 @@ def main() -> int:
     ap.add_argument("--notes-kept")
     ap.add_argument("--backup", action="append", default=[])
     ap.add_argument("--unchanged-except")
+    ap.add_argument("--plan")
+    ap.add_argument("--editor")
+    ap.add_argument("--adopted", action="append", default=[])
+    ap.add_argument("--left-out", action="append", default=[])
+    ap.add_argument("--look-from")
     a = ap.parse_args()
     home = Path(os.environ["ASTELIER_HOME"])
     ws = Path.cwd().resolve()
@@ -93,6 +113,10 @@ def main() -> int:
     for want in a.interest:
         check(any(want.lower() in i.lower() for i in p.interests), f"interest {want}",
               str(p.interests))
+    if a.plan is not None:
+        check(p.plan == a.plan, f"plan is {a.plan}", p.plan)
+    if a.editor is not None:
+        check(p.editor == a.editor, f"notes app is {a.editor}", p.editor)
     check(bool(p.workspace) and Path(p.workspace).resolve() == ws,
           "profile workspace is the folder", p.workspace)
     if a.unchanged_except is not None:
@@ -124,6 +148,27 @@ def main() -> int:
           "first checkpoint is the setup", str(roots))
     check(git("status", "--porcelain") == "", "everything is saved", git("status", "--porcelain"))
 
+    seeded = home / "seeded-tools"
+    if a.adopted:
+        tracked = git("ls-tree", "-r", "--name-only", roots[0]).splitlines()
+        home_page = (ws / "Home.html").read_text(encoding="utf-8")
+        notes = (ws / ".team" / "notes.md").read_text(encoding="utf-8")
+        now = notes.split("## Now", 1)[-1].split("##", 1)[0]
+        for tool in a.adopted:
+            original = (seeded / tool / "index.html").read_text(encoding="utf-8")
+            check(f"{tool}/index.html" in tracked
+                  and (ws / tool / "index.html").read_text(encoding="utf-8") == original,
+                  f"{tool} kept unchanged and saved")
+            check(f'href="{tool}/' in home_page, f"{tool} listed on the home page")
+            words = tool.replace("-", " ")
+            check(words.lower() in now.lower().replace("-", " "), f"{tool} named in Now", now)
+        lookups = [e for e in _tool_uses() if e["name"] in ("Agent", "Task")
+                   and str(e["input"].get("subagent_type", "")).endswith("quick-lookup")]
+        check(bool(lookups), "the folder was surveyed with quick-lookup")
+    for rel in a.left_out:
+        all_tracked = git("log", "--all", "--name-only", "--format=").splitlines()
+        check((ws / rel).is_file() and rel not in all_tracked, f"{rel} kept out of saved versions")
+
     ds = ws / "design-system"
     if a.look == "new":
         tokens = (ds / "tokens.css").read_text(encoding="utf-8")
@@ -134,6 +179,8 @@ def main() -> int:
         check(not missing, "tokens keep every variable", str(missing))
         guidelines = (ds / "guidelines.md").read_text(encoding="utf-8")
         check("Chosen at setup:" in guidelines, "guidelines record the chosen look")
+        if a.look_from:
+            check(a.look_from.lower() in tokens.lower(), f"tokens take {a.look_from} from their tools")
         sample = ds / "sample.html"
         check(sample.is_file() and "tokens.css" in sample.read_text(encoding="utf-8"),
               "sample page uses the tokens")
