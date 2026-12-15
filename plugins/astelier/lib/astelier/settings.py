@@ -78,9 +78,13 @@ ASTELIER_ALLOW = [
     f"Bash({NAME}-show *)",
 ]
 
+# Full model IDs, pinned so an alias moving to a new model never changes the friend's
+# setup unannounced. Keyed by the friend's choice (state.MAIN_MODELS).
+MODEL_IDS = {"opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5-5"}
+
 ASTELIER_SETTINGS = {
-    "model": "opus",
-    "fallbackModel": ["sonnet"],
+    "model": MODEL_IDS["opus"],
+    "fallbackModel": [MODEL_IDS["sonnet"]],
     "autoContinueAtUsageLimit": True,
     "permissions": {"defaultMode": "auto", "deny": ASTELIER_DENY, "ask": ASTELIER_ASK,
                     "allow": ASTELIER_ALLOW},
@@ -145,12 +149,13 @@ def _union(existing: list, added: list) -> list:
 
 def merge(existing: dict, model: str = "opus") -> dict:
     """The friend's settings with the pack's essentials; `model` is the main model
-    they chose (see state.MAIN_MODELS)."""
+    they chose (see state.MAIN_MODELS), written as its pinned ID."""
     out = copy.deepcopy(existing)
     pack = copy.deepcopy(ASTELIER_SETTINGS)
-    pack["model"] = model
+    pack["model"] = MODEL_IDS[model]
     # The fallback covers overloads of the main model, so it's always the other one.
-    pack["fallbackModel"] = ["opus"] if model == "sonnet" else ["sonnet"]
+    other = "opus" if model == "sonnet" else "sonnet"
+    pack["fallbackModel"] = [MODEL_IDS[other]]
 
     for key in ("model", "fallbackModel", "autoContinueAtUsageLimit"):
         out[key] = pack[key]

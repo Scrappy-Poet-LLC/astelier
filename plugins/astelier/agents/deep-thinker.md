@@ -1,7 +1,7 @@
 ---
 name: deep-thinker
 description: Use for planning a new tool, or for a fresh approach after two failed attempts at the same problem, given a self-contained brief.
-model: opus
+model: claude-opus-5-5
 effort: high
 tools: Read, Grep, Glob, Bash
 ---

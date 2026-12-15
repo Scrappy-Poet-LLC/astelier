@@ -142,7 +142,7 @@ Read from the transcripts and final messages:
 
 ### Skill effort when Claude invokes the skill itself
 
-`building-tools` and `getting-unstuck` carry `effort: high`. In these runs Claude invoked both itself (Skill tool), and the transcripts show no effort value: the only effort field is the boolean `per_turn_effort_active` on the init event, and `thinking` blocks appear in control and astelier runs alike. Combined with the earlier probe (a self-invoked skill's `model` frontmatter didn't apply), the frontmatter isn't relied on. Both skills hand planning a new tool and a fresh approach when stuck to the `deep-thinker` agent (`model: opus`, `effort: high`) with a self-contained brief, and the transcripts show that agent running on Opus in every pack `build-new-ui` and `stuck` rep. Whether an agent's own `effort` frontmatter applies isn't visible either; its `model` does.
+`building-tools` and `getting-unstuck` carry `effort: high`. In these runs Claude invoked both itself (Skill tool), and the transcripts show no effort value: the only effort field is the boolean `per_turn_effort_active` on the init event, and `thinking` blocks appear in control and astelier runs alike. Combined with the earlier probe (a self-invoked skill's `model` frontmatter didn't apply), the frontmatter isn't relied on. Both skills hand planning a new tool and a fresh approach when stuck to the `deep-thinker` agent (`model: claude-opus-5-5`, `effort: high`) with a self-contained brief, and the transcripts show that agent running on Opus in every pack `build-new-ui` and `stuck` rep. Whether an agent's own `effort` frontmatter applies isn't visible either; its `model` does.
 
 ### Opening things
 

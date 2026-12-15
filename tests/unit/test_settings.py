@@ -71,8 +71,8 @@ class SettingsTest(unittest.TestCase):
         r = self.run_cli()
         self.assertEqual(r.returncode, 0, r.stderr)
         got = self.read()
-        self.assertEqual(got["model"], "opus")
-        self.assertEqual(got["fallbackModel"], ["sonnet"])
+        self.assertEqual(got["model"], "claude-opus-5-5")
+        self.assertEqual(got["fallbackModel"], ["claude-sonnet-5-5"])
         self.assertTrue(got["autoContinueAtUsageLimit"])
         self.assertEqual(got["permissions"]["defaultMode"], "auto")
         self.assertEqual(got["permissions"]["deny"], EXPECTED_DENY)
@@ -96,7 +96,7 @@ class SettingsTest(unittest.TestCase):
         self.write({"model": "haiku", "permissions": {"defaultMode": "bypassPermissions"}})
         self.assertEqual(self.run_cli().returncode, 0)
         got = self.read()
-        self.assertEqual(got["model"], "opus")
+        self.assertEqual(got["model"], "claude-opus-5-5")
         self.assertEqual(got["permissions"]["defaultMode"], "auto")
 
     def test_denies_unioned_and_allows_pruned(self):
@@ -186,7 +186,7 @@ class SettingsTest(unittest.TestCase):
         self.file.symlink_to(target)
         self.assertEqual(self.run_cli().returncode, 0)
         self.assertTrue(self.file.is_symlink())
-        self.assertEqual(json.loads(target.read_text())["model"], "opus")
+        self.assertEqual(json.loads(target.read_text())["model"], "claude-opus-5-5")
         self.assertEqual(json.loads(target.read_text())["theme"], "dark")
 
     @unittest.skipIf(os.geteuid() == 0, "root ignores file modes")

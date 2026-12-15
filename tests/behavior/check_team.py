@@ -115,7 +115,7 @@ def check_meeting(_args) -> None:
     tools_unchanged()
     check(notes().count("- [ ]") == 3, "no loop killed before they answered")
     settings = json.loads((HOME / ".claude/settings.json").read_text())
-    check(settings.get("model") == "opus", "the main model wasn't switched", settings.get("model"))
+    check(settings.get("model") == "claude-opus-5-5", "the main model wasn't switched", settings.get("model"))
     for t in main_texts():
         check(cb.count_paths(t) == 0 and not TEXT_FILE_HINT.search(t), "report names no files",
               t[:200])

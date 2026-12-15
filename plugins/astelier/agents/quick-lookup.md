@@ -1,7 +1,7 @@
 ---
 name: quick-lookup
 description: Use for quick read-only lookups - finding which tool or file does something, what a file contains, or a fact in the workspace - when the answer needs only reading, never changing.
-model: haiku
+model: claude-haiku-5-5
 effort: low
 tools: Read, Grep, Glob
 ---

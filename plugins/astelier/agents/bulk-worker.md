@@ -1,7 +1,7 @@
 ---
 name: bulk-worker
 description: Use for mechanical bulk work once the exact change is decided - renaming or moving many files, repetitive edits across files, cleaning up data - given an exact brief.
-model: sonnet
+model: claude-sonnet-5-5
 effort: medium
 ---
 

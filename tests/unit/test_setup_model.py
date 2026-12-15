@@ -41,8 +41,8 @@ class SetupModelTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual(r.stdout, "From your next session, I'll work on Sonnet.\n")
         got = self.read()
-        self.assertEqual(got["model"], "sonnet")
-        self.assertEqual(got["fallbackModel"], ["opus"])
+        self.assertEqual(got["model"], "claude-sonnet-5-5")
+        self.assertEqual(got["fallbackModel"], ["claude-opus-5-5"])
         self.assertEqual(got["theme"], "dark")
         self.assertEqual(got["permissions"]["defaultMode"], "auto")
         self.assertEqual(state.read()["model"], "sonnet")
@@ -50,19 +50,19 @@ class SetupModelTest(unittest.TestCase):
     def test_choice_survives_a_later_settings_merge(self):
         self.assertEqual(self.run_cli("model", "sonnet").returncode, 0)
         self.assertEqual(self.run_cli("settings", stamp="20260101-000001").returncode, 0)
-        self.assertEqual(self.read()["model"], "sonnet")
+        self.assertEqual(self.read()["model"], "claude-sonnet-5-5")
 
     def test_opus_switches_back(self):
         self.run_cli("model", "sonnet")
         r = self.run_cli("model", "opus", stamp="20260101-000001")
         self.assertEqual(r.returncode, 0)
         self.assertEqual(r.stdout, "From your next session, I'll work on Opus.\n")
-        self.assertEqual(self.read()["model"], "opus")
-        self.assertEqual(self.read()["fallbackModel"], ["sonnet"])
+        self.assertEqual(self.read()["model"], "claude-opus-5-5")
+        self.assertEqual(self.read()["fallbackModel"], ["claude-sonnet-5-5"])
         self.assertEqual(state.read()["model"], "opus")
 
     def test_only_opus_or_sonnet(self):
-        for value in ("haiku", "Sonnet", "claude-sonnet-5-5", ""):
+        for value in ("haiku", "Sonnet", "claude-sonnet-5-5", "opus[1m]", ""):
             r = self.run_cli("model", value)
             self.assertEqual(r.returncode, 2, value)
             self.assertFalse(self.file.exists(), value)
@@ -102,8 +102,8 @@ class SetupModelTest(unittest.TestCase):
         self.assertEqual(state.read()["model"], "sonnet")
 
     def test_merge_takes_model(self):
-        self.assertEqual(settings.merge({}, model="sonnet")["model"], "sonnet")
-        self.assertEqual(settings.merge({"model": "sonnet"})["model"], "opus")
+        self.assertEqual(settings.merge({}, model="sonnet")["model"], "claude-sonnet-5-5")
+        self.assertEqual(settings.merge({"model": "sonnet"})["model"], "claude-opus-5-5")
 
 
 if __name__ == "__main__":
