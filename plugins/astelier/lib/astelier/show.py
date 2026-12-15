@@ -2,8 +2,8 @@
 
 Opening runs without a permission prompt, so only plain documents inside the
 workspace are opened, with no flags: never an app, a script, a URL or a file
-outside it. The one exception is a tool's secrets file, opened in TextEdit for
-the friend to paste a key into.
+outside it. Text documents open in TextEdit, as does a tool's secrets file, the
+one file opened for the friend to edit (to paste a key into).
 """
 
 from __future__ import annotations
@@ -19,6 +19,8 @@ Checked = Tuple[Path, os.stat_result]
 VIEWABLE = frozenset({".html", ".htm", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".pdf",
                       ".csv", ".txt", ".md"})
 SECRETS_NAME = "secrets.txt"
+# Text documents open in TextEdit: the default app for .md may be an editor for code (Xcode).
+TEXT_EDIT = frozenset({".md", ".txt"})
 
 
 class Refused(Exception):
@@ -91,5 +93,5 @@ def show(root: Path, target: Path, edit: bool = False,
         opener(["-e", str(resolved)])
     else:
         resolved = _still_the_same(viewable(root, target))
-        opener([str(resolved)])
+        opener(["-e", str(resolved)] if resolved.suffix.lower() in TEXT_EDIT else [str(resolved)])
     return resolved

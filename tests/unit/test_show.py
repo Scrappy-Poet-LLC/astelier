@@ -46,6 +46,14 @@ class ShowTest(unittest.TestCase):
         self.open_(str(page))
         self.assertEqual(self.calls, [[str(page.resolve())]])
 
+    def test_text_documents_open_in_textedit(self):
+        # Xcode may own .md, which would open it in an editor for code.
+        for rel in ("timer/README.md", "timer/notes.TXT"):
+            page = self.file(rel)
+            self.calls.clear()
+            self.open_(rel)
+            self.assertEqual(self.calls, [["-e", str(page.resolve())]], rel)
+
     def test_runnable_files_refused(self):
         for rel in ("timer/run.command", "timer/run.sh", "timer/Timer.app", "timer/x.terminal"):
             self.file(rel)
