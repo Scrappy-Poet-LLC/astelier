@@ -7,6 +7,7 @@ import os
 import shutil
 import stat
 import subprocess
+import tempfile
 from datetime import datetime
 from pathlib import Path
 
@@ -53,6 +54,27 @@ class UnsafeGitConfig(Exception):
     """The workspace's git config holds a setting outside the known-safe set."""
 
 
+class LinkedPath(Exception):
+    """A path setup would write through is a symlink. Carries a plain sentence."""
+
+
+LINKED_MESSAGE = "Something in that folder is a shortcut to another place, so nothing was done."
+
+# What setup writes, as (destination, template). Their folders, the research folder and
+# the history folder are checked for links too.
+LAYOUT = [
+    (".gitignore", "gitignore"),
+    ("CLAUDE.md", "workspace-CLAUDE.md"),
+    ("Home.html", "Home.html"),
+    ("design-system/tokens.css", "design-system/tokens.css"),
+    ("design-system/guidelines.md", "design-system/guidelines.md"),
+    (".team/notes.md", "team/notes.md"),
+    (".team/usage-log.md", "team/usage-log.md"),
+]
+_WRITTEN = (".git", "design-system", ".team", ".team/research", ".team/research/.gitkeep",
+            *(dest for dest, _ in LAYOUT))
+
+
 UNSAFE_CONFIG_MESSAGE = ("Saving a version was stopped because something in your workspace's "
                          "history settings looks wrong. Ask for help before continuing.")
 
@@ -82,11 +104,32 @@ def _render(name: str, friend_name: str) -> str:
                 .replace("{{updated}}", datetime.now().strftime("%Y-%m-%d %H:%M")))
 
 
+def _refuse_links(root: Path) -> None:
+    """Raises LinkedPath when anything setup writes, or a folder it writes into, is a
+    symlink: an adopted folder could otherwise send a write outside the workspace."""
+    if any((root / rel).is_symlink() for rel in _WRITTEN):
+        raise LinkedPath(LINKED_MESSAGE)
+
+
+def _write_new(dest: Path, text: str) -> None:
+    """Write through a temp file in the same folder, then rename it into place: the
+    rename replaces a link put there since the check instead of writing through it."""
+    fd, tmp = tempfile.mkstemp(dir=dest.parent, prefix=".astelier-", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+        os.replace(tmp, dest)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
+
+
 def _write_if_missing(dest: Path, template: str, friend_name: str) -> bool:
-    if dest.exists():
+    if dest.exists() or dest.is_symlink():
         return False
     dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_text(_render(template, friend_name), encoding="utf-8")
+    _write_new(dest, _render(template, friend_name))
     return True
 
 
@@ -132,7 +175,7 @@ def _leave_out_bulk(root: Path) -> list[str]:
         if text and not text.endswith("\n"):
             text += "\n"
         lines = [LEFT_OUT_HEADING, *(_ignore_pattern(rel) for rel in sorted(found))]
-        ignore.write_text(text + "\n".join(lines) + "\n", encoding="utf-8")
+        _write_new(ignore, text + "\n".join(lines) + "\n")
     return found
 
 
@@ -146,29 +189,22 @@ def init(root: Path, friend_name: str) -> list[str]:
     checkpoint exists yet (an interrupted run).
 
     Raises UnsafeGitConfig, changing nothing, when an existing repository's config
-    holds a setting outside the known-safe set.
+    holds a setting outside the known-safe set, and LinkedPath, changing nothing,
+    when anything it would write through is a symlink.
     """
     root = Path(root)
     root.mkdir(parents=True, exist_ok=True)
+    _refuse_links(root)
     if (root / ".git").exists():
         _check_config(root)
     else:
         _git(root, "init", "-q")
     _set_identity(root, friend_name)
-    layout = [
-        (".gitignore", "gitignore"),
-        ("CLAUDE.md", "workspace-CLAUDE.md"),
-        ("Home.html", "Home.html"),
-        ("design-system/tokens.css", "design-system/tokens.css"),
-        ("design-system/guidelines.md", "design-system/guidelines.md"),
-        (".team/notes.md", "team/notes.md"),
-        (".team/usage-log.md", "team/usage-log.md"),
-    ]
-    added = [_write_if_missing(root / dest, tmpl, friend_name) for dest, tmpl in layout]
+    added = [_write_if_missing(root / dest, tmpl, friend_name) for dest, tmpl in LAYOUT]
     research = root / ".team" / "research"
     if not research.exists():
         research.mkdir(parents=True)
-        (research / ".gitkeep").touch()
+        _write_new(research / ".gitkeep", "")
         added.append(True)
     left_out: list[str] = []
     if not _has_commits(root):

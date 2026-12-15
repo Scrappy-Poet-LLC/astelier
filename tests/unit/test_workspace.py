@@ -233,6 +233,36 @@ class WorkspaceTest(unittest.TestCase):
             workspace.init(self.root, "Ana")
         self.assertFalse((self.root / "Home.html").exists())
 
+    def test_init_refuses_a_linked_ignore_file(self):
+        outside = self.base / "outside.txt"
+        outside.write_text("theirs\n")
+        self.root.mkdir()
+        (self.root / "clip.mov").write_bytes(b"m")
+        (self.root / ".gitignore").symlink_to(outside)
+        with self.assertRaises(workspace.LinkedPath):
+            workspace.init(self.root, "Ana")
+        self.assertEqual(outside.read_text(), "theirs\n")
+        self.assertFalse((self.root / ".git").exists())
+        self.assertFalse((self.root / "Home.html").exists())
+
+    def test_init_refuses_a_linked_team_folder(self):
+        outside = self.base / "elsewhere"
+        outside.mkdir()
+        self.root.mkdir()
+        (self.root / ".team").symlink_to(outside, target_is_directory=True)
+        r = subprocess.run([sys.executable, "-I", str(BIN / "astelier-setup"), "workspace",
+                            str(self.root)], capture_output=True, text=True, env=dict(os.environ))
+        self.assertEqual((r.returncode, r.stdout), (2, "Something in that folder is a shortcut "
+                                                       "to another place, so nothing was done.\n"))
+        self.assertEqual(list(outside.iterdir()), [])
+
+    def test_init_refuses_a_dangling_link(self):
+        self.root.mkdir()
+        (self.root / "Home.html").symlink_to(self.base / "nowhere.html")
+        with self.assertRaises(workspace.LinkedPath):
+            workspace.init(self.root, "Ana")
+        self.assertFalse((self.base / "nowhere.html").exists())
+
     def test_checkpoint_noop_returns_false(self):
         workspace.init(self.root, "Ana")
         self.assertFalse(workspace.checkpoint(self.root, "Nothing"))

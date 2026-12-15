@@ -161,6 +161,9 @@ def _workspace(args) -> int:
     except workspace.UnsafeGitConfig:
         print(workspace.UNSAFE_CONFIG_MESSAGE)
         return 2
+    except workspace.LinkedPath as e:
+        print(str(e))
+        return 2
     except (OSError, subprocess.CalledProcessError):
         print("Your workspace couldn't be set up.")
         return 1
