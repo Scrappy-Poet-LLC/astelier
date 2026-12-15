@@ -9,6 +9,8 @@ from pathlib import Path
 
 from astelier import NAME, profile
 
+from . import fake_app
+
 SYSTEM_OBSIDIAN = "yes" if Path("/Applications/Obsidian.app").is_dir() else "no"
 SCRIPT = Path(__file__).resolve().parents[2] / "plugins" / "astelier" / "bin" / "astelier-setup"
 
@@ -55,7 +57,7 @@ class SetupShowTest(unittest.TestCase):
     @unittest.skipIf(SYSTEM_OBSIDIAN == "yes", "Obsidian is installed for everyone here")
     def test_obsidian_installed_reported(self):
         self.assertIn("Obsidian installed: no\n", self.show().stdout)
-        (self.home / "Applications" / "Obsidian.app").mkdir(parents=True)
+        fake_app(self.home / "Applications", "Obsidian")
         self.assertIn("Obsidian installed: yes\n", self.show().stdout)
 
     def test_own_notes_shown_without_astelier_block(self):

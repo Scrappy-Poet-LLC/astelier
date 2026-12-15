@@ -11,6 +11,7 @@ keys must stay on the Mac.
 from __future__ import annotations
 
 import os
+import plistlib
 import stat
 import subprocess
 import unicodedata
@@ -45,16 +46,45 @@ def app_dirs() -> list[Path]:
     return [Path("/Applications"), Path("/System/Applications"), paths.home() / "Applications"]
 
 
+# Checked on the bundle itself, so a runner copied under another name is still caught.
+RUNNER_IDS = frozenset({"com.apple.Terminal", "com.googlecode.iterm2", "com.apple.ScriptEditor2",
+                        "com.apple.Automator", "com.apple.shortcuts", "com.mitchellh.ghostty",
+                        "org.alacritty", "net.kovidgoyal.kitty", "com.github.wez.wezterm",
+                        "co.zeit.hyper"})
+RUNNER_ID_PREFIXES = ("dev.warp",)
+
+
+def _runs_files_bundle(bundle: Path) -> bool:
+    """True when the bundle's identifier is a runner's, or it can't be read."""
+    try:
+        with open(bundle / "Contents" / "Info.plist", "rb") as f:
+            info = plistlib.load(f)
+    except (OSError, ValueError, plistlib.InvalidFileException):
+        return True
+    ident = info.get("CFBundleIdentifier") if isinstance(info, dict) else None
+    if not isinstance(ident, str):
+        return True
+    return ident in RUNNER_IDS or ident.startswith(RUNNER_ID_PREFIXES)
+
+
 def find_app(name: str) -> Path | None:
     """The installed `<name>.app` in the usual app folders, or None. `name` is a plain
-    app name, never a path, and never an app that runs the files it opens."""
+    app name, never a path. The bundle must be a real folder in that app folder (not a
+    link), and never an app that runs the files it opens, by name or by identifier."""
     name = name.strip()
     if not name or "/" in name or runs_files(name):
         return None
     for folder in app_dirs():
         bundle = folder / f"{name}.app"
-        if bundle.is_dir():
-            return bundle
+        if not bundle.is_dir():
+            continue
+        try:
+            outside = bundle.is_symlink() or bundle.resolve().parent != folder.resolve()
+        except (OSError, RuntimeError):
+            outside = True
+        if outside or _runs_files_bundle(bundle):
+            return None
+        return bundle
     return None
 
 

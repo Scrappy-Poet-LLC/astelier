@@ -9,6 +9,8 @@ from pathlib import Path
 
 from astelier import NAME, paths, profile
 
+from . import fake_app
+
 SCRIPT = Path(__file__).resolve().parents[2] / "plugins" / "astelier" / "bin" / "astelier-setup"
 BLOCK = f"<!-- {NAME}:start -->\n@~/.claude/{NAME}/profile.md\n<!-- {NAME}:end -->\n"
 
@@ -150,9 +152,7 @@ class PlanAndEditorTest(unittest.TestCase):
     sample = ProfileTest.sample
 
     def app(self, name):
-        bundle = self.home / "Applications" / f"{name}.app"
-        bundle.mkdir(parents=True)
-        return bundle
+        return fake_app(self.home / "Applications", name)
 
     def test_plan_saved_and_changed_on_rerun(self):
         self.assertEqual(self.cli("--name", "Ana").returncode, 0)
@@ -200,6 +200,13 @@ class PlanAndEditorTest(unittest.TestCase):
             self.assertEqual((r.returncode, r.stdout),
                              (2, "That app runs the files it opens, so notes can't open in "
                                  "it; nothing was changed.\n"), bad)
+        self.assertIsNone(profile.read())
+
+    def test_editor_refuses_a_renamed_runner(self):
+        fake_app(self.home / "Applications", "Notes Plus", "com.apple.Terminal")
+        r = self.cli("--editor", "Notes Plus")
+        self.assertEqual((r.returncode, r.stdout),
+                         (2, "That app can't be used for notes, so nothing was changed.\n"))
         self.assertIsNone(profile.read())
 
     def test_editor_textedit_is_found_in_system_apps(self):

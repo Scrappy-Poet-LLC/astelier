@@ -10,6 +10,8 @@ from unittest import mock
 
 from astelier import show
 
+from . import fake_app
+
 BIN = Path(__file__).resolve().parents[2] / "plugins" / "astelier" / "bin"
 
 
@@ -64,8 +66,7 @@ class ShowTest(unittest.TestCase):
         show.show(self.root, Path(rel), opener=self.calls.append, text_app=app)
 
     def test_notes_and_text_open_in_the_chosen_app(self):
-        bundle = self.with_apps() / "Obsidian.app"
-        bundle.mkdir(parents=True)
+        bundle = fake_app(self.with_apps(), "Obsidian")
         note, text = self.file("timer/README.md"), self.file("timer/notes.txt")
         self.view("timer/README.md")
         self.view("timer/notes.txt")
@@ -79,13 +80,13 @@ class ShowTest(unittest.TestCase):
         self.assertEqual(self.calls, [[str(page.resolve())]])
 
     def test_pages_ignore_the_notes_app(self):
-        (self.with_apps() / "Obsidian.app").mkdir(parents=True)
+        fake_app(self.with_apps(), "Obsidian")
         page = self.file("timer/index.html")
         self.view("timer/index.html")
         self.assertEqual(self.calls, [[str(page.resolve())]])
 
     def test_secrets_always_open_in_textedit(self):
-        (self.with_apps() / "Obsidian.app").mkdir(parents=True)
+        fake_app(self.with_apps(), "Obsidian")
         secrets = self.file("timer/data/secrets.txt")
         loose = self.file("timer/secrets.txt")
         self.view("timer/secrets.txt")
@@ -99,7 +100,7 @@ class ShowTest(unittest.TestCase):
         self.assertEqual(self.calls, [["-e", str(secrets.resolve())]])
 
     def test_secrets_in_any_case_open_in_textedit(self):
-        (self.with_apps() / "Obsidian.app").mkdir(parents=True)
+        fake_app(self.with_apps(), "Obsidian")
         secrets = self.file("timer/Secrets.TXT")
         self.view("timer/Secrets.TXT")
         self.assertEqual(self.calls, [["-e", str(secrets.resolve())]])
@@ -107,7 +108,7 @@ class ShowTest(unittest.TestCase):
     def test_apps_that_run_files_are_never_used(self):
         apps = self.with_apps()
         for name in ("Terminal", "iTerm", "Shortcuts"):
-            (apps / f"{name}.app").mkdir(parents=True)
+            fake_app(apps, f"{name}")
         page = self.file("timer/README.md")
         for name in ("Terminal", "TERMINAL.app", "iterm", "Shortcuts", " Script Editor "):
             self.assertTrue(show.runs_files(name), name)
@@ -116,9 +117,31 @@ class ShowTest(unittest.TestCase):
         self.assertEqual(self.calls, [[str(page.resolve())]] * 5)
         self.assertFalse(show.runs_files("Obsidian"))
 
+    def test_a_renamed_runner_is_caught_by_its_identifier(self):
+        apps = self.with_apps()
+        fake_app(apps, "Notes Plus", "com.apple.Terminal")
+        fake_app(apps, "Fancy", "dev.warp.Warp-Stable")
+        page = self.file("timer/README.md")
+        for name in ("Notes Plus", "Fancy"):
+            self.assertIsNone(show.find_app(name), name)
+            self.view("timer/README.md", app=name)
+        self.assertEqual(self.calls, [[str(page.resolve())]] * 2)
+
+    def test_a_linked_or_unreadable_bundle_is_refused(self):
+        apps = self.with_apps()
+        real = fake_app(self.base / "elsewhere", "Typora")
+        apps.mkdir()
+        (apps / "Typora.app").symlink_to(real, target_is_directory=True)
+        broken = apps / "Bear.app"
+        (broken / "Contents").mkdir(parents=True)
+        (broken / "Contents" / "Info.plist").write_text("not a plist")
+        (apps / "Bare.app").mkdir()
+        for name in ("Typora", "Bear", "Bare"):
+            self.assertIsNone(show.find_app(name), name)
+
     def test_find_app_takes_a_name_not_a_path(self):
         apps = self.with_apps()
-        (apps / "iA Writer.app").mkdir(parents=True)
+        fake_app(apps, "iA Writer")
         self.assertEqual(show.find_app(" iA Writer "), apps / "iA Writer.app")
         for bad in ("../Apps/iA Writer", "", "Nope", "iA Writer.app"):
             self.assertIsNone(show.find_app(bad), bad)
