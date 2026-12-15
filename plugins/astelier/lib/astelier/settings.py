@@ -66,14 +66,17 @@ ASTELIER_ASK = [
     "Bash(git config *)",
 ]
 
-# The pack's own status, checkpoint and setup helpers run without a prompt; auto
+# The pack's own status, checkpoint, history and setup helpers run without a prompt; auto
 # mode's classifier otherwise blocks them, and onboarding runs setup several times.
-# astelier-show opens only documents inside the workspace (plain `open` could run apps and
-# scripts), which is how work is shown. Trashing stays an ask.
+# astelier-history reads and restores the recorded workspace only, refusing a restore
+# while anything is unsaved. astelier-show opens only documents inside the workspace
+# (plain `open` could run apps and scripts), which is how work is shown. Trashing stays
+# an ask.
 ASTELIER_ALLOW = [
     f"Bash({NAME}-status)",
     f"Bash({NAME}-status *)",
     f"Bash({NAME}-checkpoint *)",
+    f"Bash({NAME}-history *)",
     f"Bash({NAME}-setup *)",
     f"Bash({NAME}-show *)",
 ]

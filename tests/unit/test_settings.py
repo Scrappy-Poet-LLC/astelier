@@ -34,7 +34,7 @@ EXPECTED_ASK = [
     "Bash(git config *)",
 ]
 EXPECTED_ALLOW = ["Bash(astelier-status)", "Bash(astelier-status *)", "Bash(astelier-checkpoint *)",
-                  "Bash(astelier-setup *)", "Bash(astelier-show *)"]
+                  "Bash(astelier-history *)", "Bash(astelier-setup *)", "Bash(astelier-show *)"]
 
 
 class SettingsTest(unittest.TestCase):
@@ -132,7 +132,8 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(self.run_cli().returncode, 0)
         self.assertEqual(self.read()["permissions"]["allow"],
                          ["Bash(astelier-status *)", "Bash(ls *)", "Bash(astelier-status)",
-                          "Bash(astelier-checkpoint *)", "Bash(astelier-setup *)", "Bash(astelier-show *)"])
+                          "Bash(astelier-checkpoint *)", "Bash(astelier-history *)",
+                          "Bash(astelier-setup *)", "Bash(astelier-show *)"])
 
     def test_idempotent(self):
         self.write({"theme": "dark", "permissions": {"allow": ["Bash(sudo *)"]}})

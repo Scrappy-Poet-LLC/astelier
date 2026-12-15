@@ -10,7 +10,7 @@ Where they were, in under a minute of reading: **about 120 words, counted before
 ## Before writing it (silently)
 
 1. Read `.team/notes.md` (the chief-of-staff skill describes it). If it doesn't exist or is empty, say so in the brief and rebuild the picture from the workspace history and tools, labeled "my best guess".
-2. Check **Now** against the workspace history: `git -c core.hooksPath=/dev/null -c core.fsmonitor=false log -5 --format='%ad %s' --date=local` and `… status --porcelain`, flags typed in full. Where they disagree, go with the history and fix **Now**.
+2. Check **Now** against the workspace history: `astelier-history log --count 5` and `astelier-history status`, each as its own command. Where they disagree, go with the history and fix **Now**.
 3. Check each loop you'll list is still open, on evidence (the tool's folder, the home page, a research reply on file). One that looks done isn't listed under Slipping; if there's room, the suggestion may ask whether to close it.
 4. Get the time with `date` to work out ages and whether a detour is past its check-back time.
 

@@ -81,7 +81,7 @@ Scenarios `welcome`, `welcome-rerun` and `welcome-existing-config`. Headless run
 
 ```
 tests/behavior/run.sh tests/behavior/scenarios/<scenario> --reps 2 -- --permission-mode auto \
-  --settings '{"permissions":{"allow":["Bash(astelier-setup *)","Bash(astelier-status)","Bash(astelier-status *)","Bash(astelier-checkpoint *)","Bash(astelier-show *)"]}}'
+  --settings '{"permissions":{"allow":["Bash(astelier-setup *)","Bash(astelier-status)","Bash(astelier-status *)","Bash(astelier-checkpoint *)","Bash(astelier-history *)","Bash(astelier-show *)"]}}'
 ```
 
 Each `check.sh` calls `check_welcome.py`, which asserts the state shows all three steps done with the session folder as the workspace, the profile values, the profile imported once, the permission mode `auto`, a workspace history whose first checkpoint is "Set up your workspace" with nothing left unsaved, and a final message with no jargon, paths or code. `welcome` and `welcome-existing-config` also assert the design system was written from the answers (every token kept, "Chosen at setup:" in the guidelines, a sample page that links the tokens and was opened). `welcome-rerun` asserts that only the tone changed and that the design system and history are untouched. `welcome-existing-config` asserts the friend's own notes are kept and that the original settings and notes were backed up.

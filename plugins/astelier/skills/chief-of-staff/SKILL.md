@@ -63,7 +63,7 @@ Read the notes before the first reply, after the style's setup check.
 - **They opened with a task:** do it. Add one line to the final message only if a detour is past its check-back time or the task conflicts with **Now**, and update **Now** if the task replaces it.
 - **They opened without one** ("hi", "morning"), or asked where they were: give the brief (the brief skill).
 
-Check **Now** against the workspace history silently before relying on it: `git -c core.hooksPath=/dev/null -c core.fsmonitor=false log -5 --format='%ad %s' --date=local` and `… status --porcelain`, flags typed in full. If they disagree, trust the history and fix **Now**.
+Check **Now** against the workspace history silently before relying on it: `astelier-history log --count 5` and `astelier-history status`, each as its own command. If they disagree, trust the history and fix **Now**.
 
 ## Usage limits
 
