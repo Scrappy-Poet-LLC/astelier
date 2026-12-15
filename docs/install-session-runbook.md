@@ -42,6 +42,8 @@ Once `/welcome` has recorded the workspace, the pack's helpers refuse any other 
 
 Check with `astelier-status` in that session: it prints "Astelier setup: done." and no line saying the session isn't in the workspace folder.
 
+**Renaming in Obsidian** is the one move the pack follows on its own: renaming the vault renames its folder, and the workspace carries an id in its team notes, so the next session opened at the renamed folder updates the record quietly. The Code tab still remembers the old folder, so after a rename the friend must open the renamed folder once with the project folder control. Check it at install (check 13).
+
 ## Desktop-only checks
 
 ### 1. Hooks run in the Code tab
@@ -107,6 +109,14 @@ Type `/` and look for `design` in the list. Then ask for a new tool with a scree
 ### Browser pane
 
 `/welcome` ends by opening the sample page. Expect it in the Browser pane (**Cmd+Shift+B**). If it opened in the friend's normal browser instead, check **Settings > Code** for the browser tools toggle and turn it on. **Fallback:** none needed; the skills open things with the pack's own opener when the pane isn't available.
+
+### 12. Notes open sensibly in Obsidian
+
+Only when the friend chose Obsidian as their notes app. Ask Claude to "show me the design guidelines". **Pass:** the note opens in Obsidian, inside the workspace vault, readable. Obsidian may treat a file outside an open vault differently (a new vault prompt, or a read-only preview); if the vault from checklist step 7 isn't open yet, open it first and retry. Also check the vault's file list: tools' data folders and package folders should be hidden by the excluded-files setting the pack writes (Settings > Files and links > Excluded files); that setting's effect on the file list wasn't verifiable before this session. **Fallback:** have the friend type `/welcome change my notes app to TextEdit`. If only the excluded files misbehave, adjust them in Obsidian's settings; they're saved with the workspace.
+
+### 13. A renamed vault is followed
+
+In Obsidian, rename the vault (vault switcher > the vault's menu > **Rename vault**) to a test name, then open the renamed folder in the Code tab with the project folder control and start a session. **Pass:** the session says nothing about it; `cat ~/.claude/astelier/state.json` shows the new path. Rename it back the same way and reopen once more. **Fallback:** "Moving the workspace later" above.
 
 ## Other checks
 

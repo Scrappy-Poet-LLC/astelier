@@ -7,7 +7,7 @@ import os
 import tempfile
 from pathlib import Path
 
-from . import paths
+from . import paths, workspace
 
 STEPS = ("settings", "profile", "workspace")
 # The main conversation's model: Opus at install, Sonnet if the friend chooses it at a
@@ -21,7 +21,8 @@ def state_path() -> Path:
 
 def read() -> dict:
     """The saved state, with defaults filled in; an unreadable file counts as empty."""
-    state = {"setup_version": 0, "steps_done": [], "workspace": "", "model": MAIN_MODELS[0]}
+    state = {"setup_version": 0, "steps_done": [], "workspace": "", "workspace_id": "",
+             "model": MAIN_MODELS[0]}
     try:
         data = json.loads(state_path().read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -34,6 +35,8 @@ def read() -> dict:
         state["steps_done"] = [s for s in STEPS if s in data["steps_done"]]
     if isinstance(data.get("workspace"), str):
         state["workspace"] = data["workspace"]
+    if isinstance(data.get("workspace_id"), str):
+        state["workspace_id"] = data["workspace_id"]
     if data.get("model") in MAIN_MODELS:
         state["model"] = data["model"]
     return state
@@ -54,7 +57,8 @@ def write(state: dict) -> None:
         raise
 
 
-def record_step(step: str, current_version: int, workspace: str | None = None) -> None:
+def record_step(step: str, current_version: int, workspace: str | None = None,
+                workspace_id: str | None = None) -> None:
     """Note a finished setup step. The first one stamps `current_version`:
     a fresh setup already has everything the migrations would add."""
     if step not in STEPS:
@@ -64,6 +68,8 @@ def record_step(step: str, current_version: int, workspace: str | None = None) -
         state["steps_done"] = [s for s in STEPS if s in state["steps_done"] or s == step]
     if workspace is not None:
         state["workspace"] = workspace
+    if workspace_id is not None:
+        state["workspace_id"] = workspace_id
     if not state["setup_version"]:
         state["setup_version"] = current_version
     write(state)
@@ -80,3 +86,24 @@ def recorded_workspace() -> tuple[Path | None, str | None]:
     if problem:
         return None, problem
     return Path(recorded), None
+
+
+def follow_rename(folder: Path) -> bool:
+    """Re-point the recorded workspace at `folder` when the workspace was renamed or
+    moved there: the recorded folder is gone, and `folder` (the session's own folder)
+    holds the recorded workspace id. The only change of workspace made without the
+    person who set up the Mac. True when the record was updated."""
+    current = read()
+    if not current["workspace"] or not current["workspace_id"]:
+        return False
+    if Path(current["workspace"]).exists() or Path(folder).is_symlink():
+        return False
+    try:
+        resolved = Path(folder).resolve()
+    except (OSError, RuntimeError):
+        return False
+    if paths.workspace_problem(resolved) or workspace.read_id(resolved) != current["workspace_id"]:
+        return False
+    current["workspace"] = str(resolved)
+    write(current)
+    return True

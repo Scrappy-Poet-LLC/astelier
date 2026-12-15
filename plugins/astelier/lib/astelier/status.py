@@ -35,6 +35,7 @@ def facts(cwd: Path) -> dict:
         "in_workspace": bool(ws) and _under(Path(cwd).resolve(), ws),
         "icloud_risk": bool(ws) and icloud_risk(ws),
         "migrations_applied": [],
+        "workspace_moved": False,
         "version": s["setup_version"],
     }
 
@@ -49,6 +50,8 @@ def lines(f: dict) -> list[str]:
                    f"{' and '.join(todo)} still to do).")
     else:
         out.append("Astelier setup: not done yet.")
+    if f.get("workspace_moved"):
+        out.append("Astelier setup: workspace moved; record updated.")
     if f["onboarded"] and not f["in_workspace"]:
         out.append("Astelier setup: this session is not in the workspace folder.")
     if f["icloud_risk"]:
@@ -69,7 +72,12 @@ def run(apply_migrations: bool, hook: bool) -> str:
     # A home that never started setup has nothing to update.
     if apply_migrations and state.read()["steps_done"]:
         applied = migrations.apply_pending()
+    try:
+        moved = state.follow_rename(cwd)
+    except OSError:
+        moved = False
     f = facts(cwd)
     f["migrations_applied"] = applied
+    f["workspace_moved"] = moved
     text = "\n".join(lines(f))
     return hook_json(text) if hook else text

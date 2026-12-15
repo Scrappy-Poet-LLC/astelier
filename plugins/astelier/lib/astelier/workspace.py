@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import html
+import json
 import os
+import secrets
 import shutil
 import stat
 import subprocess
@@ -71,8 +73,18 @@ LAYOUT = [
     (".team/notes.md", "team/notes.md"),
     (".team/usage-log.md", "team/usage-log.md"),
 ]
+WORKSPACE_ID = ".team/workspace-id"
+OBSIDIAN_APP = ".obsidian/app.json"
 _WRITTEN = (".git", "design-system", ".team", ".team/research", ".team/research/.gitkeep",
-            *(dest for dest, _ in LAYOUT))
+            WORKSPACE_ID, ".obsidian", OBSIDIAN_APP, *(dest for dest, _ in LAYOUT))
+
+# The workspace is also an Obsidian vault. Its settings are saved with everything else,
+# except the files Obsidian rewrites on every click; these lines are in the gitignore
+# template and added to an adopted folder's own .gitignore.
+OBSIDIAN_VOLATILE = (".obsidian/workspace*.json", ".obsidian/cache")
+# Kept out of Obsidian's file list (Settings > Files and links > Excluded files): package
+# folders, tools' data folders and the history. A filter between slashes is a pattern.
+OBSIDIAN_SETTINGS = {"userIgnoreFilters": ["node_modules/", ".git/", "/^[^/]+/data(/|$)/"]}
 
 
 UNSAFE_CONFIG_MESSAGE = ("Saving a version was stopped because something in your workspace's "
@@ -154,6 +166,26 @@ def _ignore_pattern(rel: str) -> str:
     return "/" + stripped + "\\ " * (len(escaped) - len(stripped))
 
 
+def _ensure_ignored(root: Path, lines: tuple[str, ...]) -> None:
+    """Append any of `lines` an adopted folder's own .gitignore lacks."""
+    ignore = root / ".gitignore"
+    text = ignore.read_text(encoding="utf-8")
+    missing = [line for line in lines if line not in text.splitlines()]
+    if missing:
+        if text and not text.endswith("\n"):
+            text += "\n"
+        _write_new(ignore, text + "\n".join(missing) + "\n")
+
+
+def read_id(root: Path) -> str | None:
+    """The workspace's id, kept in its team notes so it survives a rename, or None."""
+    try:
+        text = (Path(root) / WORKSPACE_ID).read_text(encoding="utf-8").strip()
+    except (OSError, ValueError):
+        return None
+    return text if len(text) == 32 and all(c in "0123456789abcdef" for c in text) else None
+
+
 def _leave_out_bulk(root: Path) -> list[str]:
     """Add the folder's large files and bulk media to .gitignore before the first save.
     Returns their paths relative to the root."""
@@ -200,14 +232,25 @@ def init(root: Path, friend_name: str) -> list[str]:
     else:
         _git(root, "init", "-q")
     _set_identity(root, friend_name)
+    fresh_ignore = not (root / ".gitignore").exists()
     added = [_write_if_missing(root / dest, tmpl, friend_name) for dest, tmpl in LAYOUT]
     research = root / ".team" / "research"
     if not research.exists():
         research.mkdir(parents=True)
         _write_new(research / ".gitkeep", "")
         added.append(True)
+    if not (root / WORKSPACE_ID).exists():
+        _write_new(root / WORKSPACE_ID, secrets.token_hex(16) + "\n")
+        added.append(True)
+    obsidian = root / OBSIDIAN_APP
+    if not (root / ".obsidian").exists():
+        obsidian.parent.mkdir()
+        _write_new(obsidian, json.dumps(OBSIDIAN_SETTINGS, indent=2) + "\n")
+        added.append(True)
     left_out: list[str] = []
     if not _has_commits(root):
+        if not fresh_ignore:
+            _ensure_ignored(root, OBSIDIAN_VOLATILE)
         left_out = _leave_out_bulk(root)
         checkpoint(root, FIRST_CHECKPOINT)
     elif any(added):

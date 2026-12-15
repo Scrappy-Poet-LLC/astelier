@@ -145,5 +145,68 @@ class StatusTest(unittest.TestCase):
                          '"${CLAUDE_PLUGIN_ROOT}/bin/astelier-status" --apply-migrations --hook')
 
 
+class RenameTest(unittest.TestCase):
+    """A renamed workspace (as Obsidian renames a vault's folder) is followed by its id."""
+
+    cli = StatusTest.cli
+
+    def setUp(self):
+        StatusTest.setUp(self)
+        empty = self.home / "gitconfig"
+        empty.write_text("")
+        self.git_env = {"GIT_CONFIG_GLOBAL": str(empty), "GIT_CONFIG_NOSYSTEM": "1"}
+        self.old = self.home / "My Astelier"
+        self.old.mkdir()
+        r = subprocess.run([sys.executable, "-I", str(BIN / "astelier-setup"), "workspace",
+                            str(self.old)], capture_output=True, text=True,
+                           env={**os.environ, **self.git_env})
+        self.assertEqual(r.returncode, 0, r.stdout)
+        for step in ("settings", "profile"):
+            state.record_step(step, migrations.CURRENT)
+        self.assertEqual(len(state.read()["workspace_id"]), 32)
+
+    def test_rename_followed_quietly(self):
+        new = self.home / "Ana's Studio"
+        self.old.rename(new)
+        r = self.cli("--apply-migrations", cwd=str(new))
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertEqual(r.stdout, "Astelier setup: done. Workspace: Ana's Studio.\n"
+                                   "Astelier setup: workspace moved; record updated.\n")
+        self.assertEqual(state.read()["workspace"], str(new))
+        # Only once: the next session finds the record already right.
+        self.assertEqual(self.cli(cwd=str(new)).stdout,
+                         "Astelier setup: done. Workspace: Ana's Studio.\n")
+
+    def test_folder_with_another_or_no_id_not_adopted(self):
+        self.old.rename(self.home / "Gone")
+        (self.home / "Gone").rename(self.home / "Elsewhere")
+        other = self.home / "Other"
+        (other / ".team").mkdir(parents=True)
+        (other / ".team" / "workspace-id").write_text("0" * 32 + "\n")
+        bare = self.home / "Bare"
+        bare.mkdir()
+        recorded = state.read()["workspace"]
+        for folder in (other, bare):
+            out = self.cli(cwd=str(folder)).stdout
+            self.assertNotIn("moved", out)
+            self.assertIn("not in the workspace folder", out)
+            self.assertEqual(state.read()["workspace"], recorded)
+
+    def test_not_followed_while_the_recorded_folder_exists(self):
+        copy = self.home / "Copy"
+        copy.mkdir()
+        (copy / ".team").mkdir()
+        (copy / ".team" / "workspace-id").write_text((self.old / ".team" / "workspace-id").read_text())
+        self.assertNotIn("moved", self.cli(cwd=str(copy)).stdout)
+        self.assertEqual(state.read()["workspace"], str(self.old.resolve()))
+
+    def test_a_linked_session_folder_not_adopted(self):
+        moved = self.home / "Moved"
+        self.old.rename(moved)
+        link = self.home / "Link"
+        link.symlink_to(moved, target_is_directory=True)
+        self.assertFalse(state.follow_rename(link))
+
+
 if __name__ == "__main__":
     unittest.main()

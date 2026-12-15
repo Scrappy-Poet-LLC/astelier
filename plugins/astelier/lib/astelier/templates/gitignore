@@ -5,3 +5,5 @@ node_modules/
 *.pem
 .DS_Store
 .claude/settings.local.json
+.obsidian/workspace*.json
+.obsidian/cache

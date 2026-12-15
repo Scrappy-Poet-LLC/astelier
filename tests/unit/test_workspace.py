@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -116,6 +117,14 @@ class WorkspaceTest(unittest.TestCase):
         self.assertIn("<!-- tools:end -->", home)
         self.assertIn("design-system/tokens.css", home)
         self.assertNotIn("git", home.lower())
+        self.assertIsNotNone(workspace.read_id(self.root))
+        self.assertIn(".team/workspace-id", self.git("ls-files").splitlines())
+        self.assertIn(".obsidian/app.json", self.git("ls-files").splitlines())
+        self.assertEqual(json.loads((self.root / ".obsidian/app.json").read_text()),
+                         workspace.OBSIDIAN_SETTINGS)
+        (self.root / ".obsidian/workspace.json").write_text("{}")
+        (self.root / ".obsidian/cache").write_text("x")
+        self.assertEqual(self.git("status", "--porcelain"), "")
         self.assertNotIn("git", (self.root / "CLAUDE.md").read_text().lower().replace("gitignore", ""))
 
     def test_init_twice_keeps_history(self):
@@ -262,6 +271,28 @@ class WorkspaceTest(unittest.TestCase):
         with self.assertRaises(workspace.LinkedPath):
             workspace.init(self.root, "Ana")
         self.assertFalse((self.base / "nowhere.html").exists())
+
+    def test_rerun_keeps_the_id_and_their_obsidian_settings(self):
+        self.root.mkdir()
+        (self.root / ".obsidian").mkdir()
+        (self.root / ".obsidian" / "app.json").write_text('{"mine": true}')
+        (self.root / ".gitignore").write_text("mine/\n")
+        workspace.init(self.root, "Ana")
+        first = workspace.read_id(self.root)
+        workspace.init(self.root, "Ana")
+        self.assertEqual(workspace.read_id(self.root), first)
+        self.assertEqual((self.root / ".obsidian" / "app.json").read_text(), '{"mine": true}')
+        ignore = (self.root / ".gitignore").read_text().splitlines()
+        self.assertEqual(ignore[:3], ["mine/", ".obsidian/workspace*.json", ".obsidian/cache"])
+
+    def test_init_refuses_a_linked_obsidian_folder(self):
+        outside = self.base / "vault-elsewhere"
+        outside.mkdir()
+        self.root.mkdir()
+        (self.root / ".obsidian").symlink_to(outside, target_is_directory=True)
+        with self.assertRaises(workspace.LinkedPath):
+            workspace.init(self.root, "Ana")
+        self.assertEqual(list(outside.iterdir()), [])
 
     def test_checkpoint_noop_returns_false(self):
         workspace.init(self.root, "Ana")

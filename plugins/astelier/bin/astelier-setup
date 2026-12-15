@@ -19,9 +19,10 @@ def _stamp() -> str:
     return os.environ.get("ASTELIER_STAMP") or datetime.now().strftime("%Y%m%d-%H%M%S")
 
 
-def _record(step: str, workspace_path: str | None = None) -> bool:
+def _record(step: str, workspace_path: str | None = None,
+            workspace_id: str | None = None) -> bool:
     try:
-        state.record_step(step, migrations.CURRENT, workspace_path)
+        state.record_step(step, migrations.CURRENT, workspace_path, workspace_id)
     except OSError:
         print("Your setup progress couldn't be saved.")
         return False
@@ -172,7 +173,7 @@ def _workspace(args) -> int:
     except (OSError, subprocess.CalledProcessError):
         print("Your workspace couldn't be set up.")
         return 1
-    if not _record("workspace", str(root)):
+    if not _record("workspace", str(root), workspace.read_id(root) or ""):
         return 1
     if left_out:
         print("Large files and media already in this folder stay out of saved versions.")
