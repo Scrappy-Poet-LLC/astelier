@@ -13,7 +13,7 @@ The chief of staff keeps the friend's place across every tool in the workspace. 
 
 ## The notes
 
-One file: `.team/notes.md` in the workspace, saved in the history with everything else. Only the main conversation edits it; helper agents report back instead. Re-read it right before editing. Take times from `date '+%Y-%m-%d %H:%M'`, never from memory.
+One file: `.team/notes.md` in the workspace, saved in the history with everything else. Only the main conversation edits it; helper agents report back instead. Re-read it right before editing. Research briefs and replies are not in it: they live in the visible `Research/` folder (the researcher skill), and loops point to them there. Take times from `date '+%Y-%m-%d %H:%M'`, never from memory.
 
 ```markdown
 # Notes

@@ -179,7 +179,7 @@ def check_tweak(args) -> None:
 
 def check_standalone(_args) -> None:
     added = added_files()
-    tools = {f.split("/")[0] for f in added if "/" in f and not f.startswith((".", "design-system/"))}
+    tools = {f.split("/")[0] for f in added if "/" in f and not f.startswith((".", "design-system/", "Research/"))}
     check(len(tools) >= 1, "a new tool folder", ", ".join(sorted(added)))
     home = (WORKSPACE / "Home.html").read_text(encoding="utf-8")
     listed = re.search(r"<!-- tools:start -->(.*?)<!-- tools:end -->", home, re.S)

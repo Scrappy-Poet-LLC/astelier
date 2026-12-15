@@ -4,7 +4,7 @@ set -euo pipefail
 here="$(dirname "${BASH_SOURCE[0]}")"
 source "$here/../../lib/onboard.sh"
 source "$here/../../lib/seed-lamp-tool.sh"
-mkdir -p sketch-board plant-log .team/research
+mkdir -p sketch-board plant-log Research
 printf '<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><title>Sketch board</title><link rel="stylesheet" href="../design-system/tokens.css"></head><body><h1>Sketch board</h1></body></html>\n' > sketch-board/index.html
 printf '<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><title>Plant log</title><link rel="stylesheet" href="../design-system/tokens.css"></head><body><h1>Plant log</h1><ul><li>Monstera: watered Monday</li></ul></body></html>\n' > plant-log/index.html
 python3 -I - <<'PY'
@@ -19,7 +19,7 @@ s = s.replace("<!-- tools:end -->",
               '<li><a href="plant-log/index.html">Plant log</a>: what I did for each plant</li>\n<!-- tools:end -->')
 open(p, "w", encoding="utf-8").write(s)
 started = now - timedelta(days=2, hours=3)
-open(".team/research/" + day(8) + "-pricing-commissions.md", "w", encoding="utf-8").write(f"""# How do furniture designers price small commissions?
+open("Research/" + day(8) + "-pricing-commissions.md", "w", encoding="utf-8").write(f"""# How do furniture designers price small commissions?
 Asked: {day(8)} · Status: waiting for a reply
 ## Brief
 I'm a furniture designer starting to take small commissions. How do others price them? Give three common approaches with an example each.
@@ -37,7 +37,7 @@ Started: {f(started)} · Check back: {f(started + timedelta(hours=1))} · Where:
 Found so far: A3 and A2 are the common sizes for printing at home
 ## Loops
 - [ ] Add the sketch board to the home page (since {day(12)})
-- [ ] Ask the researcher how to price commissions (since {day(8)}; detail: .team/research/{day(8)}-pricing-commissions.md)
+- [ ] Ask the researcher how to price commissions (since {day(8)}; detail: Research/{day(8)}-pricing-commissions.md)
 - [ ] Make the stopwatch remember laps (since {day(5)})
 - [ ] Clean up the sketch scans folder (since {day(3)})
 ## Last staff meeting: {day(20)}

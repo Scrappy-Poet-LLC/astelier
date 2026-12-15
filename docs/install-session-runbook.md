@@ -120,6 +120,10 @@ Only when the friend chose Obsidian as their notes app. Ask Claude to "show me t
 
 In Obsidian, rename the vault (vault switcher > the vault's menu > **Rename vault**) to a test name, then open the renamed folder in the Code tab with the project folder control and start a session. **Pass:** the session says nothing about it; `cat ~/.claude/astelier/state.json` shows the new path. Rename it back the same way and reopen once more. **Fallback:** "Moving the workspace later" above.
 
+### 14. Research notes show in Obsidian
+
+Only when the friend chose Obsidian as their notes app. Ask Claude a blue-sky question ("I wonder how other designers price small commissions"), then open the workspace as a vault. **Pass:** a `Research` folder is listed in Obsidian's file list with a `README` and the new brief in it, and the home page lists no `Research` entry. Then ask Claude to undo the last change. **Pass:** the brief is still there afterward. **Fallback:** if Obsidian hides the folder, check `userIgnoreFilters` in `.obsidian/app.json` (it must not match `Research/`); if the brief was filed elsewhere, tighten "File it" in `skills/researcher/SKILL.md`.
+
 ## Other checks
 
 ### 5. Onboarding follows the precedence and backs up
