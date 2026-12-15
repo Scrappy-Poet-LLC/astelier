@@ -146,7 +146,7 @@ Read from the transcripts and final messages:
 
 ### Opening things
 
-Plain `open` isn't allowed without a prompt, because it can launch apps, scripts and URLs. Skills show work through `astelier-show`, which opens only pages, pictures and documents inside the workspace (text documents in the friend's notes app, or TextEdit when none is chosen or it's gone), plus a tool's `data/secrets.txt`, always in TextEdit, with `--edit`. The runs recorded above predate this.
+Plain `open` isn't allowed without a prompt, because it can launch apps, scripts and URLs. Skills show work through `astelier-show`, which opens only pages, pictures and documents inside the workspace (notes in the friend's notes app when it's a listed editor that's installed, otherwise TextEdit; plain text always in TextEdit), plus a tool's `data/secrets.txt`, always in TextEdit, with `--edit`. The runs recorded above predate this.
 
 After the change, astelier arm, one rep each: `build-standalone` and `build-tweak` passed every check, and both opened the tool with `astelier-show` (recorded by the `open` stub) with no prompt.
 

@@ -61,13 +61,29 @@ class ShowTest(unittest.TestCase):
         self.addCleanup(patcher.stop)
         return apps
 
-    def test_text_documents_open_in_the_chosen_notes_app(self):
+    def test_notes_open_in_the_chosen_notes_app_and_text_in_textedit(self):
         bundle = self.with_apps() / "Obsidian.app"
         bundle.mkdir(parents=True)
         page = self.file("timer/README.md")
-        show.show(self.root, Path("timer/README.md"), opener=self.calls.append,
+        text = self.file("timer/notes.txt")
+        for rel in ("timer/README.md", "timer/notes.txt"):
+            show.show(self.root, Path(rel), opener=self.calls.append, text_app="obsidian")
+        self.assertEqual(self.calls, [["-a", str(bundle), str(page.resolve())],
+                                      ["-e", str(text.resolve())]])
+
+    def test_secrets_viewed_without_edit_still_textedit(self):
+        (self.with_apps() / "Obsidian.app").mkdir(parents=True)
+        secrets = self.file("timer/data/secrets.txt")
+        show.show(self.root, Path("timer/data/secrets.txt"), opener=self.calls.append,
                   text_app="Obsidian")
-        self.assertEqual(self.calls, [["-a", str(bundle), str(page.resolve())]])
+        self.assertEqual(self.calls, [["-e", str(secrets.resolve())]])
+
+    def test_an_unlisted_app_in_the_profile_is_never_used(self):
+        (self.with_apps() / "Terminal.app").mkdir(parents=True)
+        page = self.file("timer/README.md")
+        show.show(self.root, Path("timer/README.md"), opener=self.calls.append,
+                  text_app="Terminal")
+        self.assertEqual(self.calls, [["-e", str(page.resolve())]])
 
     def test_falls_back_to_textedit_when_the_notes_app_is_gone(self):
         self.with_apps()
@@ -90,12 +106,12 @@ class ShowTest(unittest.TestCase):
                   opener=self.calls.append, text_app="Obsidian")
         self.assertEqual(self.calls, [["-e", str(secrets.resolve())]])
 
-    def test_find_app_refuses_paths_and_runners(self):
+    def test_find_app_only_finds_listed_editors(self):
         apps = self.with_apps()
-        for name in ("Terminal", "Notely"):
+        for name in ("Terminal", "Notely", "iA Writer"):
             (apps / f"{name}.app").mkdir(parents=True)
-        self.assertEqual(show.find_app("Notely"), apps / "Notely.app")
-        for bad in ("Terminal", "terminal", "../Apps/Notely", "Notely.app", "", ".x", "Nope"):
+        self.assertEqual(show.find_app("IA WRITER"), apps / "iA Writer.app")
+        for bad in ("Terminal", "Notely", "../Apps/iA Writer", "iA Writer.app", "", "Typora"):
             self.assertIsNone(show.find_app(bad), bad)
 
     def test_runnable_files_refused(self):

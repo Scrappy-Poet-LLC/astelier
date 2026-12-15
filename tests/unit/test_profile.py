@@ -142,8 +142,12 @@ class ProfileTest(unittest.TestCase):
         self.assertNotIn("/", r.stdout)
 
 
-class PlanAndEditorTest(ProfileTest):
+class PlanAndEditorTest(unittest.TestCase):
     """`--plan` (the friend's Claude plan) and `--editor` (the app notes and text open in)."""
+
+    setUp = ProfileTest.setUp
+    cli = ProfileTest.cli
+    sample = ProfileTest.sample
 
     def app(self, name):
         bundle = self.home / "Applications" / f"{name}.app"
@@ -174,20 +178,29 @@ class PlanAndEditorTest(ProfileTest):
             self.assertIn(f"Their Claude plan: {prose}.",
                           (paths.astelier_dir() / "profile.md").read_text())
 
-    def test_editor_must_be_an_installed_app(self):
-        self.app("Notely")
-        r = self.cli("--editor", "Notely")
+    def test_editor_must_be_a_listed_installed_app(self):
+        if Path("/Applications/Zed.app").exists():
+            self.skipTest("Zed is installed for everyone here")
+        r = self.cli("--editor", "zed")
+        self.assertEqual((r.returncode, r.stdout),
+                         (2, "That app isn't installed on this Mac, so nothing was changed.\n"))
+        self.app("Zed")
+        r = self.cli("--editor", "zed")
         self.assertEqual(r.returncode, 0, r.stdout)
-        self.assertEqual(profile.read().editor, "Notely")
-        self.assertIn("They read notes and text in Notely.",
+        self.assertEqual(profile.read().editor, "Zed")
+        self.assertIn("They read notes and text in Zed.",
                       (paths.astelier_dir() / "profile.md").read_text())
-        for bad in ("Nope", "../Notely", "Notely.app", "/Applications/Notely", "", ".hidden",
-                    "Terminal"):
+        self.app("Notely")
+        self.app("Terminal")
+        unlisted = ("Notes, BBEdit, CotEditor, Typora, iA Writer, Bear, Visual Studio Code, "
+                    "Sublime Text, Nova or Zed; nothing was changed.\n")
+        for bad in ("Notely", "Terminal", "../Zed", "Zed.app", "/Applications/Zed", "",
+                    "Ze\u0301d", "Zed\u200b"):
             r = self.cli("--editor", bad)
             self.assertEqual(r.returncode, 2, bad)
-            self.assertEqual(r.stdout, "That app isn't installed on this Mac, so nothing was "
-                                       "changed.\n", bad)
-        self.assertEqual(profile.read().editor, "Notely")
+            self.assertTrue(r.stdout.startswith("Notes can open in Obsidian, TextEdit, "), bad)
+            self.assertTrue(r.stdout.endswith(unlisted), r.stdout)
+        self.assertEqual(profile.read().editor, "Zed")
 
     def test_editor_textedit_is_found_in_system_apps(self):
         if not Path("/System/Applications/TextEdit.app").is_dir():

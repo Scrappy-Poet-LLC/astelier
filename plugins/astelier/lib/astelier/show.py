@@ -2,10 +2,10 @@
 
 Opening runs without a permission prompt, so only plain documents inside the
 workspace are opened: never an app, a script, a URL or a file outside it. Text
-documents open in the friend's notes app when it's installed, otherwise TextEdit.
-A tool's secrets file, the one file opened for them to edit (to paste a key into),
-always opens in TextEdit: a notes app such as Obsidian may sync its files, and
-keys must stay on the Mac.
+notes (.md) open in the friend's notes app when it's installed, otherwise TextEdit.
+Plain text (.txt) always opens in TextEdit, and so does a tool's secrets file, the
+one file opened for them to edit (to paste a key into): a notes app such as
+Obsidian may sync its files, and keys must stay on the Mac.
 """
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ from __future__ import annotations
 import os
 import stat
 import subprocess
+import unicodedata
 from pathlib import Path
 from typing import Callable, Sequence, Tuple
 
@@ -23,12 +24,23 @@ Checked = Tuple[Path, os.stat_result]
 VIEWABLE = frozenset({".html", ".htm", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".pdf",
                       ".csv", ".txt", ".md"})
 SECRETS_NAME = "secrets.txt"
-# Text documents open in the friend's notes app, or TextEdit: the default app for .md
-# may be an editor for code (Xcode).
-TEXT_DOCS = frozenset({".md", ".txt"})
-# Apps that run what they open; never a notes app.
-_RUNNERS = frozenset({"terminal", "script editor", "automator", "iterm", "iterm2", "warp",
-                      "ghostty", "alacritty", "kitty", "wezterm", "hyper"})
+# Notes open in the friend's notes app, or TextEdit: the default app for .md may be an
+# editor for code (Xcode). Plain text opens in TextEdit only: a secrets file is .txt.
+NOTES = ".md"
+PLAIN_TEXT = ".txt"
+# The only apps a note opens in: editors that show text rather than run it. Opening
+# runs without a prompt, so an app outside this list is never used.
+EDITORS = ("Obsidian", "TextEdit", "Notes", "BBEdit", "CotEditor", "Typora", "iA Writer",
+           "Bear", "Visual Studio Code", "Sublime Text", "Nova", "Zed")
+_EDITOR_KEYS = {unicodedata.normalize("NFC", e).casefold(): e for e in EDITORS}
+
+
+def editor_name(name: str) -> str | None:
+    """The listed editor `name` stands for (any case), or None."""
+    key = unicodedata.normalize("NFC", name.strip())
+    if not key.isascii():
+        return None
+    return _EDITOR_KEYS.get(key.casefold())
 
 
 def app_dirs() -> list[Path]:
@@ -36,11 +48,10 @@ def app_dirs() -> list[Path]:
 
 
 def find_app(name: str) -> Path | None:
-    """The installed `<name>.app` in the usual app folders, or None. Only a plain app
-    name is accepted, and never an app that runs what it opens."""
-    name = name.strip()
-    if (not name or "/" in name or name.startswith(".") or name.lower().endswith(".app")
-            or name.lower() in _RUNNERS):
+    """The installed `<name>.app` in the usual app folders, or None. Only an editor in
+    EDITORS is ever found."""
+    name = editor_name(name)
+    if name is None:
         return None
     for folder in app_dirs():
         bundle = folder / f"{name}.app"
@@ -121,9 +132,12 @@ def show(root: Path, target: Path, edit: bool = False,
         opener(["-e", str(resolved)])
     else:
         resolved = _still_the_same(viewable(root, target))
-        if resolved.suffix.lower() not in TEXT_DOCS:
-            opener([str(resolved)])
+        suffix = resolved.suffix.lower()
+        app = find_app(text_app) if text_app and suffix == NOTES else None
+        if app:
+            opener(["-a", str(app), str(resolved)])
+        elif suffix in (NOTES, PLAIN_TEXT):
+            opener(["-e", str(resolved)])
         else:
-            app = find_app(text_app) if text_app else None
-            opener(["-a", str(app), str(resolved)] if app else ["-e", str(resolved)])
+            opener([str(resolved)])
     return resolved
