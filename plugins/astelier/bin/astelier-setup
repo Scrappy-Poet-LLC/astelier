@@ -188,14 +188,10 @@ def _profile(args) -> int:
         print("The plan can be pro, max, work or unsure.")
         return 2
     if args.editor is not None:
-        if show.editor_name(args.editor) is None:
-            print("Notes can open in " + ", ".join(show.EDITORS[:-1]) + " or "
-                  + show.EDITORS[-1] + "; nothing was changed.")
-            return 2
         if show.find_app(args.editor) is None:
             print("That app isn't installed on this Mac, so nothing was changed.")
             return 2
-        args.editor = show.editor_name(args.editor)
+        args.editor = args.editor.strip()
     if args.workspace is not None:
         root = _workspace_root(args.workspace)
         if root is None:

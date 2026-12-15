@@ -1,11 +1,11 @@
 """Open a file from the friend's workspace for them to see, and nothing else.
 
 Opening runs without a permission prompt, so only plain documents inside the
-workspace are opened: never an app, a script, a URL or a file outside it. Text
-notes (.md) open in the friend's notes app when it's installed, otherwise TextEdit.
-Plain text (.txt) always opens in TextEdit, and so does a tool's secrets file, the
-one file opened for them to edit (to paste a key into): a notes app such as
-Obsidian may sync its files, and keys must stay on the Mac.
+workspace are opened: never an app, a script, a URL or a file outside it. Notes and
+text (.md, .txt) open in the app the friend named for notes when it's installed,
+otherwise in their Mac's default app. Any file named secrets.txt opens only in
+TextEdit, viewed or edited: a notes app such as Obsidian may sync its files, and
+keys must stay on the Mac.
 """
 
 from __future__ import annotations
@@ -13,7 +13,6 @@ from __future__ import annotations
 import os
 import stat
 import subprocess
-import unicodedata
 from pathlib import Path
 from typing import Callable, Sequence, Tuple
 
@@ -24,23 +23,9 @@ Checked = Tuple[Path, os.stat_result]
 VIEWABLE = frozenset({".html", ".htm", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".pdf",
                       ".csv", ".txt", ".md"})
 SECRETS_NAME = "secrets.txt"
-# Notes open in the friend's notes app, or TextEdit: the default app for .md may be an
-# editor for code (Xcode). Plain text opens in TextEdit only: a secrets file is .txt.
-NOTES = ".md"
-PLAIN_TEXT = ".txt"
-# The only apps a note opens in: editors that show text rather than run it. Opening
-# runs without a prompt, so an app outside this list is never used.
-EDITORS = ("Obsidian", "TextEdit", "Notes", "BBEdit", "CotEditor", "Typora", "iA Writer",
-           "Bear", "Visual Studio Code", "Sublime Text", "Nova", "Zed")
-_EDITOR_KEYS = {unicodedata.normalize("NFC", e).casefold(): e for e in EDITORS}
-
-
-def editor_name(name: str) -> str | None:
-    """The listed editor `name` stands for (any case), or None."""
-    key = unicodedata.normalize("NFC", name.strip())
-    if not key.isascii():
-        return None
-    return _EDITOR_KEYS.get(key.casefold())
+# Opened in the app the friend named for notes. The user accepted that any app they
+# name opens these without a prompt; secrets.txt is the exception, always TextEdit.
+TEXT_DOCS = frozenset({".md", ".txt"})
 
 
 def app_dirs() -> list[Path]:
@@ -48,10 +33,10 @@ def app_dirs() -> list[Path]:
 
 
 def find_app(name: str) -> Path | None:
-    """The installed `<name>.app` in the usual app folders, or None. Only an editor in
-    EDITORS is ever found."""
-    name = editor_name(name)
-    if name is None:
+    """The installed `<name>.app` in the usual app folders, or None. `name` is a plain
+    app name, never a path."""
+    name = name.strip()
+    if not name or "/" in name:
         return None
     for folder in app_dirs():
         bundle = folder / f"{name}.app"
@@ -124,20 +109,19 @@ def _run_open(args: Sequence[str]) -> None:
 def show(root: Path, target: Path, edit: bool = False,
          opener: Callable[[Sequence[str]], None] = _run_open, text_app: str = "") -> Path:
     """Opens target (resolved against root when relative) and returns its resolved path.
-    `text_app` names the friend's notes app; it's checked again here, and TextEdit
-    stands in when it's missing."""
+    `text_app` names the friend's notes app; it's checked again here, and the Mac's
+    default app stands in when it's missing."""
     target = target if target.is_absolute() else root / target
     if edit:
         resolved = _still_the_same(secrets_file(root, target))
         opener(["-e", str(resolved)])
     else:
         resolved = _still_the_same(viewable(root, target))
-        suffix = resolved.suffix.lower()
-        app = find_app(text_app) if text_app and suffix == NOTES else None
-        if app:
-            opener(["-a", str(app), str(resolved)])
-        elif suffix in (NOTES, PLAIN_TEXT):
+        app = find_app(text_app) if text_app else None
+        if resolved.name == SECRETS_NAME:
             opener(["-e", str(resolved)])
+        elif app and resolved.suffix.lower() in TEXT_DOCS:
+            opener(["-a", str(app), str(resolved)])
         else:
             opener([str(resolved)])
     return resolved

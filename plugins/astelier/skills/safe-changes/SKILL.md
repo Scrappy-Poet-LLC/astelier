@@ -20,7 +20,7 @@ Reversing one: read the log and move each file back with `mv -n`, newest first.
 ## Secrets (passwords, keys, tokens)
 
 - Never ask for a secret in chat, and never print, quote or log one.
-- Create `<tool>/data/secrets.txt` (the `data/` folder is never saved in the history) holding exactly this one line: `Paste your key here, replacing this line, then save and close.` Open it in TextEdit with `astelier-show --edit <tool>/data/secrets.txt`. It always opens in TextEdit, never their notes app (plain text always does): a notes app such as Obsidian may sync its files, and keys must stay on the Mac. Tell them, as the one heads-up line, to paste the key in, save and close it, and tell you when it's done.
+- Create `<tool>/data/secrets.txt` (the `data/` folder is never saved in the history) holding exactly this one line: `Paste your key here, replacing this line, then save and close.` Open it in TextEdit with `astelier-show --edit <tool>/data/secrets.txt`. Any file named `secrets.txt` opens only in TextEdit, never their notes app: a notes app such as Obsidian may sync its files, and keys must stay on the Mac. Tell them, as the one heads-up line, to paste the key in, save and close it, and tell you when it's done.
 - The tool reads the file when it runs. **Never Read, `cat`, `grep` with output, or otherwise print `secrets.txt`.** To check it was filled in, use exit codes only: `test -s <tool>/data/secrets.txt && ! grep -qxF 'Paste your key here, replacing this line, then save and close.' <tool>/data/secrets.txt` succeeds once the placeholder has been replaced.
 
 ## The data folder
