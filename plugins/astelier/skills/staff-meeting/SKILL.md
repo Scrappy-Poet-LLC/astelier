@@ -36,16 +36,18 @@ Most consequential first, each with a recommendation and a reason in a few words
 
 - **Each open loop, and an open detour:** ship (do the last step next), block (only when you can name what it waits on) or kill. Parking isn't an option at a meeting.
 - **Each look candidate,** even one you'd keep in its tool: adopt it into their look for every tool, or keep it in its tool. The friend decides, so a candidate is never settled in the report alone.
-- **Usage:** stay as is, move the main conversation to Sonnet, or upgrade the plan. Recommend:
+- **Usage:** stay as is, move the main conversation to Sonnet, or upgrade the plan, fitted to the plan in their profile ("Their Claude plan"). Recommend:
   - **stay as is** with no more than one limit hit since the last meeting;
   - **Sonnet** when limits were hit more than once, mostly on everyday work (tweaks, fixes, data jobs): it's lighter on the limits, and planning new tools still runs on Opus through the planning helper;
   - **upgrade the plan** when limits were hit more than once while building new tools or untangling hard problems, and the pace matters to them.
+
+  By plan: **Pro**: upgrading means Max. **Max**: never suggest a bigger tier until the main conversation is on Sonnet; offer Sonnet first. **Through work**: never suggest upgrading; offer staying as is or Sonnet. **Not sure** or not saved: the first time limits come up in a review, ask which plan they're on (Pro / Max / through work / not sure, with no option marked recommended) alongside the other decisions, save it with `astelier-setup profile --plan <pro|max|work|unsure>`, and leave upgrading out of the recommendation until it's known. Ask only once: if they answered "not sure" before, don't ask again.
 
 ## 4. After the answers
 
 - **Ship:** make the last step the next step in **Now**, or do it now if it's quick. **Block:** add "(waiting on <what>)" to the loop. **Kill:** remove the loop.
 - **Adopt:** follow the design-system skill's adoption steps.
 - **Sonnet:** run `astelier-setup model sonnet`; it takes effect from their next session, and `astelier-setup model opus` switches back. Change nothing else.
-- **Upgrade:** they do it themselves in their Claude account's plan settings. Never change the subscription or turn on extra usage.
+- **Upgrade:** they do it themselves in their Claude account's plan settings. Never change the subscription or turn on extra usage. If they mention a new plan, save it with `astelier-setup profile --plan <plan>`.
 - Update the notes, including `## Last staff meeting: <date>`, then save a version if anything outside the notes changed (save last).
 - Close with one or two plain lines of what changed.

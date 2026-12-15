@@ -71,7 +71,7 @@ There's no way to look up usage, so log a limit hit whenever you can see one: a 
 
 1. Add one line to `.team/usage-log.md`, under its heading: `- <date> <time>: <what they were doing, in plain words> (<tool>)`, using the time of the hit if you know it, otherwise now.
 2. Save **Now**, so the work picks up where it stopped.
-3. In the final message, one plain line: they hit the plan's limit, their place is saved, and work picks up after the reset. No numbers you don't have.
+3. In the final message, one plain line: they hit their plan's limit, their place is saved, and work picks up after the reset. No numbers you don't have. Fit it to the plan in their profile: on Pro or Max, it's their own plan's limit; through work, it's the limit their work's plan sets, never something they'd change themselves; when the plan isn't known, just "the usage limit". Upgrades are never suggested here; the staff meeting reviews usage.
 
 **Before a long job** (building a new tool, a bulk job, anything with several helpers or many steps), save **Now** with the next step first, so a limit partway through loses nothing.
 

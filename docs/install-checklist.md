@@ -5,7 +5,7 @@ For the person setting up the friend's Mac, not for the friend. Do the steps in 
 ## 1. Install the Claude desktop app and sign in
 
 - Download the Claude desktop app for macOS from https://claude.com/download and drag it to Applications.
-- Open it and sign in with the friend's Claude account (Pro plan).
+- Open it and sign in with the friend's Claude account. `/welcome` asks which plan they're on, so there's nothing to note here.
 - Open the **Code** tab once so it finishes its first-run setup.
 
 ## 2. Install Xcode and Node.js LTS
@@ -45,10 +45,15 @@ Choose your user account as the scope if asked.
 
 ## 5. Pick the workspace folder, with the friend
 
-- Together, create a new folder for all their tools, outside Desktop, Documents and anything else iCloud syncs. A good spot is a new folder in their home folder, such as `~/Tools` (in Finder: **Go > Home**, then **File > New Folder**).
+- Together, create a new folder for all their tools named `My Astelier` in their home folder (`~/My Astelier`; in Finder: **Go > Home**, then **File > New Folder**). It must be outside Desktop, Documents and anything else iCloud syncs. The workspace doubles as an Obsidian vault, and Obsidian names a vault after its folder. If they already keep their tools in a folder outside iCloud, use that one instead: `/welcome` adopts it, keeps everything in it, and the vault keeps that folder's name.
 - In the Code tab, click the project folder control next to the environment selector and choose that folder. Every session from now on opens at this folder.
 - Nothing in this folder is backed up off the Mac until it's pushed somewhere. That's an accepted cost of keeping it out of iCloud.
+- Once `/welcome` has set the workspace up, the pack won't use any other folder. To move it later, follow "Moving the workspace later" in `docs/install-session-runbook.md`.
 
 ## 6. The friend types `/welcome`
 
-In a new Code tab session at the workspace folder, the friend types `/welcome` and answers the questions. Before it asks anything, Claude says the friend will be asked to let it set things up; they press **Allow**. In a session where the start-up check didn't run, a single permission prompt for the status helper may come first; press **Allow** on that too. Then carry on with `docs/install-session-runbook.md`.
+Start a new Code tab session at the workspace folder. Before the friend types anything, choose **Auto** in the mode picker next to the prompt box: the setup turns Auto on for later sessions, but this first session starts in whatever mode the app opened with, and in another mode every file the setup writes would ask for permission. Then the friend types `/welcome` and answers the questions. Before it asks anything, Claude says the friend will be asked to let it set things up; they press **Allow**. In a session where the start-up check didn't run, a single permission prompt for the status helper may come first; press **Allow** on that too. Then carry on with `docs/install-session-runbook.md`.
+
+## 7. Open the workspace in Obsidian (if they use it)
+
+If the friend uses Obsidian for notes, open Obsidian, choose **Open folder as vault** and pick the workspace folder (`~/My Astelier`). There's no way to add a vault from outside Obsidian, and the pack doesn't touch Obsidian's own app files. `/welcome` mentions this at most in its last line and never waits for it.
