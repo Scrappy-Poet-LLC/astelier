@@ -1,0 +1,67 @@
+#!/usr/bin/env -S python3 -I
+"""The workspace's saved versions: log, status, diff and restore."""
+
+from __future__ import annotations
+
+import argparse
+import os
+import subprocess
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "lib"))
+
+from astelier import history, state, workspace  # noqa: E402
+
+
+class _Parser(argparse.ArgumentParser):
+    def error(self, message):  # a plain line instead of argparse's usage dump
+        print("That isn't something the history helper does.")
+        sys.exit(2)
+
+
+def main(argv=None) -> int:
+    parser = _Parser(prog="astelier-history")
+    sub = parser.add_subparsers(dest="command", required=True, parser_class=_Parser)
+    lg = sub.add_parser("log", help="list saved versions, newest first")
+    lg.add_argument("--since", help="only versions after this time (e.g. yesterday, 2026-12-14 09:00)")
+    lg.add_argument("--count", type=int, default=20, help="at most this many (default 20)")
+    sub.add_parser("status", help="say whether anything is unsaved")
+    rs = sub.add_parser("restore", help="put files back as they were at a saved version")
+    rs.add_argument("version")
+    rs.add_argument("--tool", help="only this tool's folder")
+    df = sub.add_parser("diff", help="what differs between a saved version and now")
+    df.add_argument("version")
+    df.add_argument("--full", action="store_true", help="also show the changed lines")
+    args = parser.parse_args(argv)
+
+    root, problem = state.recorded_workspace()
+    if root is None:
+        print(problem)
+        return 2
+    if not (root / ".git").exists():
+        print("Your workspace isn't set up yet.")
+        return 2
+    try:
+        if args.command == "log":
+            sys.stdout.write(history.log(root, args.since, args.count))
+        elif args.command == "status":
+            sys.stdout.write(history.status(root))
+        elif args.command == "restore":
+            history.restore(root, args.version, args.tool)
+        elif args.command == "diff":
+            sys.stdout.write(history.diff(root, args.version, args.full))
+    except history.Refused as e:
+        print(str(e))
+        return 2
+    except workspace.UnsafeGitConfig:
+        print(workspace.UNSAFE_CONFIG_MESSAGE)
+        return 2
+    except (OSError, subprocess.CalledProcessError):
+        print("That version couldn't be put back." if args.command == "restore"
+              else "The saved versions couldn't be read.")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

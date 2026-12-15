@@ -1,0 +1,16 @@
+{
+  "name": "astelier-marketplace",
+  "owner": {
+    "name": "Scrappy Poet LLC"
+  },
+  "plugins": [
+    {
+      "name": "astelier",
+      "source": "./plugins/astelier",
+      "description": "Makes Claude Code a plain-spoken teammate for building your own tools."
+    }
+  ],
+  "metadata": {
+    "description": "Makes Claude Code a plain-spoken teammate for building your own tools."
+  }
+}

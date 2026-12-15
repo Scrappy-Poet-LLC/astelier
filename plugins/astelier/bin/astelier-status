@@ -1,0 +1,30 @@
+#!/usr/bin/env -S python3 -I
+"""Print plain facts about the friend's setup; with --hook, as session-start context."""
+
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "lib"))
+
+from astelier import status  # noqa: E402
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(prog="astelier-status")
+    parser.add_argument("--apply-migrations", action="store_true")
+    parser.add_argument("--hook", action="store_true")
+    args = parser.parse_args(argv)
+    try:
+        print(status.run(args.apply_migrations, args.hook))
+    except Exception:  # the session start must never fail because of status
+        text = "Astelier setup: status couldn't be checked."
+        print(status.hook_json(text) if args.hook else text)
+        return 0 if args.hook else 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

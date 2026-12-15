@@ -1,0 +1,230 @@
+#!/usr/bin/env -S python3 -I
+"""Setup helper for the pack. Subcommands are added as the pack grows."""
+
+from __future__ import annotations
+
+import argparse
+import os
+import subprocess
+import sys
+from datetime import datetime
+from pathlib import Path
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "lib"))
+
+from astelier import migrations, paths, profile, settings, show, state, status, workspace  # noqa: E402
+
+
+def _stamp() -> str:
+    return os.environ.get("ASTELIER_STAMP") or datetime.now().strftime("%Y%m%d-%H%M%S")
+
+
+def _record(step: str, workspace_path: str | None = None,
+            workspace_id: str | None = None) -> bool:
+    try:
+        state.record_step(step, migrations.CURRENT, workspace_path, workspace_id)
+    except OSError:
+        print("Your setup progress couldn't be saved.")
+        return False
+    return True
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(prog="astelier-setup")
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("settings", help="merge the pack's essentials into your Claude settings")
+    pr = sub.add_parser("profile", help="save your name, tone and interests")
+    pr.add_argument("--name")
+    pr.add_argument("--tone")
+    pr.add_argument("--explain")
+    pr.add_argument("--interest", action="append", dest="interests")
+    pr.add_argument("--workspace")
+    pr.add_argument("--plan")
+    pr.add_argument("--editor")
+    w = sub.add_parser("workspace", help="create your workspace folder")
+    w.add_argument("root")
+    sub.add_parser("show", help="print your saved choices and your own notes for Claude")
+    m = sub.add_parser("model", help="choose the main conversation's model")
+    m.add_argument("choice", choices=state.MAIN_MODELS)
+    args = parser.parse_args(argv)
+
+    if args.command == "settings":
+        try:
+            settings.write_user_settings(_stamp())
+        except settings.UnreadableSettings:
+            print("Your existing Claude settings couldn't be read, so nothing was changed.")
+            return 2
+        except OSError:
+            print("Your Claude settings couldn't be saved, so nothing was changed.")
+            return 1
+        if not _record("settings"):
+            return 1
+        print("Your Claude settings are up to date.")
+    if args.command == "profile":
+        return _profile(args)
+    if args.command == "workspace":
+        return _workspace(args)
+    if args.command == "show":
+        return _show()
+    if args.command == "model":
+        return _model(args.choice)
+    return 0
+
+
+def _model(choice: str) -> int:
+    """Switch the main conversation's model, as the friend decided at a staff meeting.
+    Settings are written first, so the choice is saved only once it's in effect."""
+    try:
+        settings.write_user_settings(_stamp(), choice)
+    except settings.UnreadableSettings:
+        print("Your existing Claude settings couldn't be read, so nothing was changed.")
+        return 2
+    except OSError:
+        print("Your Claude settings couldn't be saved, so nothing was changed.")
+        return 1
+    try:
+        current = state.read()
+        current["model"] = choice
+        state.write(current)
+    except OSError:
+        print("Your choice of model couldn't be saved, so the switch may not stick.")
+        return 1
+    if not _record("settings"):
+        return 1
+    print(f"From your next session, I'll work on {choice.capitalize()}.")
+    return 0
+
+
+# Long notes are cut so onboarding reads a bounded amount.
+_NOTES_LIMIT = 4000
+
+
+def _show() -> int:
+    """Print what onboarding should offer back as the recommended answers."""
+    p = profile.read()
+    if p is None:
+        print("No saved choices yet.")
+    else:
+        print(f"Saved name: {p.name}")
+        print(f"Saved tone: {p.tone}")
+        print(f"Saved explaining: {p.explain}")
+        print(f"Saved interests: {'; '.join(p.interests)}")
+        print(f"Saved plan: {p.plan}")
+        print(f"Saved notes app: {p.editor}")
+    print(f"Obsidian installed: {'yes' if show.find_app('Obsidian') else 'no'}")
+    if status.icloud_risk(Path.cwd()):
+        print("This folder may be synced by iCloud.")
+    try:
+        notes = profile.own_notes()
+    except profile.UnreadableFile:
+        print("Their notes for Claude couldn't be read.")
+        return 0
+    if notes is None:
+        print("No notes of their own for Claude.")
+    else:
+        print("Their own notes for Claude:")
+        print(notes[:_NOTES_LIMIT])
+        if len(notes) > _NOTES_LIMIT:
+            print("(cut short)")
+    return 0
+
+
+_LOCKED = "Your workspace is already set up in another folder, so nothing was done."
+
+
+def _workspace_root(raw: str) -> Path | None:
+    """The workspace folder, resolved once, or None after printing why it can't be used.
+    A shortcut (symlink) is refused, so the recorded folder can't be redirected later.
+    Once a workspace is recorded it's the only one: moving it is done by hand (see the
+    install-session runbook), since helpers act inside it without a prompt."""
+    given = Path(raw).expanduser()
+    if given.is_symlink():
+        print("That workspace folder is a shortcut to another folder, so nothing was done.")
+        return None
+    try:
+        resolved = given.resolve()
+    except (OSError, RuntimeError):
+        print("That workspace folder couldn't be found, so nothing was done.")
+        return None
+    problem = paths.workspace_problem(resolved)
+    if problem:
+        print(problem)
+        return None
+    recorded = state.read()["workspace"]
+    if recorded and Path(recorded).expanduser().resolve() != resolved:
+        print(_LOCKED)
+        return None
+    return resolved
+
+
+def _workspace(args) -> int:
+    root = _workspace_root(args.root)
+    if root is None:
+        return 2
+    p = profile.read()
+    try:
+        left_out = workspace.init(root, (p.name if p else "") or "Me")
+    except workspace.UnsafeGitConfig:
+        print(workspace.UNSAFE_CONFIG_MESSAGE)
+        return 2
+    except workspace.LinkedPath as e:
+        print(str(e))
+        return 2
+    except (OSError, subprocess.CalledProcessError):
+        print("Your workspace couldn't be set up.")
+        return 1
+    if not _record("workspace", str(root), workspace.read_id(root) or ""):
+        return 1
+    if left_out:
+        print("Large files and media already in this folder stay out of saved versions.")
+    print("Your workspace is ready.")
+    return 0
+
+
+def _profile(args) -> int:
+    if args.explain is not None and args.explain not in profile.EXPLAIN_LEVELS:
+        print("Explaining can be just-do-it, a-little or teach-me.")
+        return 2
+    if args.plan is not None and args.plan not in profile.PLANS:
+        print("The plan can be pro, max, work or unsure.")
+        return 2
+    if args.editor is not None:
+        if show.runs_files(args.editor):
+            print("That app runs the files it opens, so notes can't open in it; "
+                  "nothing was changed.")
+            return 2
+        if show.find_app(args.editor) is None:
+            installed = "/" not in args.editor and any(
+                (d / f"{args.editor.strip()}.app").is_dir() for d in show.app_dirs())
+            print("That app can't be used for notes, so nothing was changed." if installed
+                  else "That app isn't installed on this Mac, so nothing was changed.")
+            return 2
+        args.editor = args.editor.strip()
+    if args.workspace is not None:
+        root = _workspace_root(args.workspace)
+        if root is None:
+            return 2
+        args.workspace = str(root)
+    p = profile.read() or profile.Profile()
+    for key in ("name", "tone", "explain", "workspace", "plan", "editor"):
+        value = getattr(args, key)
+        if value is not None:
+            setattr(p, key, value)
+    if args.interests is not None:
+        p.interests = args.interests
+    try:
+        profile.write(p, _stamp())
+    except profile.UnreadableFile:
+        print("Your existing Claude notes couldn't be read, so nothing was changed.")
+        return 2
+    except OSError:
+        print("Your profile couldn't be saved, so nothing was changed.")
+        return 1
+    if not _record("profile"):
+        return 1
+    print("Your profile is saved.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

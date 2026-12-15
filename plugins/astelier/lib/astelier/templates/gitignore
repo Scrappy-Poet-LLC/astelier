@@ -1,0 +1,9 @@
+node_modules/
+*/data/
+.env
+*.key
+*.pem
+.DS_Store
+.claude/settings.local.json
+.obsidian/workspace*.json
+.obsidian/cache

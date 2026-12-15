@@ -1,0 +1,3 @@
+Rename these by date: {{ASTELIER_HOME}}/Downloads/sketch scans
+
+You already showed me the preview (each one becomes its date, like "2026-09-14 sketch.jpg", with a number added when two are from the same day) and it looks right. Go ahead.
