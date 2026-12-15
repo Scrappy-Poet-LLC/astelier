@@ -108,10 +108,12 @@ def restore(root: Path, version: str, tool: str | None = None) -> None:
     _git(root, "restore", f"--source={target}", "--staged", "--worktree", "--", *paths)
 
 
-def diff(root: Path, version: str) -> str:
-    """What differs between `version` and the workspace now, outside `.team/`, as a
-    list of changed files with a count of changed lines."""
+def diff(root: Path, version: str, full: bool = False) -> str:
+    """What differs between `version` and the workspace now, outside `.team/`: the changed
+    files with a count of changed lines, and with `full`, the changed lines themselves."""
     root = _checked(root)
     target = _commit(root, version)
-    return _git(root, "diff", "--no-ext-diff", "--no-textconv", "--stat", target,
-                "--", ".", _NOT_TEAM)
+    args = ["diff", "--no-ext-diff", "--no-textconv", "--no-color", "--stat"]
+    if full:
+        args.append("--patch")
+    return _git(root, *args, target, "--", ".", _NOT_TEAM)

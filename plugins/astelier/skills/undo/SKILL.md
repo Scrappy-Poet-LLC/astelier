@@ -5,12 +5,12 @@ description: Use when the friend asks to undo something, go back to an earlier v
 
 # Undo
 
-Going back is always a new saved version: the history is never rewritten, so going back can itself be undone. Read and restore saved versions only with `astelier-history` (each subcommand run as its own command); never call the history tool directly. The friend never hears the word "git"; to them these are saved versions.
+Going back is always a new saved version: the history is never rewritten, so going back can itself be undone. Read, compare and restore saved versions only with `astelier-history` (each subcommand run as its own command); never run `git`, not even to look. The friend never hears the word "git"; to them these are saved versions.
 
 - `astelier-history status`: whether anything is unsaved, outside the team notes and in them.
 - `astelier-history log [--count N] [--since <when>]`: saved versions, newest first, one per line: version, day, date, time, label.
 - `astelier-history restore <version> [--tool <folder>]`: puts the files back as they were at that version, the whole workspace or one tool's folder. It never touches the team notes in `.team/` (they record what's happening now, including this undo) and refuses while anything outside them is unsaved.
-- `astelier-history diff <version>`: which files differ between that version and now, outside the team notes.
+- `astelier-history diff <version> [--full]`: which files differ between that version and now, outside the team notes; `--full` adds the changed lines. `astelier-history diff <newest version> --full` shows what the unsaved changes are.
 
 ## "Undo that"
 

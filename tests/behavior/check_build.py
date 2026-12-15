@@ -242,6 +242,32 @@ def check_bulk_approved(_args) -> None:
     plain_final()
 
 
+def check_undo_unsaved(args) -> None:
+    """Unsaved tool changes are what "undo that" undoes: back to the newest saved version,
+    with the changes kept in a "Before undoing" version."""
+    check(new_checkpoints() == 2, "history grew by 2 (the unsaved work, then the undo)",
+          str(new_checkpoints()))
+    ancestor = subprocess.run(["git", "-C", str(WORKSPACE), "merge-base", "--is-ancestor",
+                               seed_head(), "HEAD"]).returncode == 0
+    check(ancestor, "the earlier history is untouched")
+    outside_team = ("--", ".", ":!.team")
+    check(not git("diff", "--name-only", seed_head(), "HEAD", *outside_team),
+          "the workspace matches the newest saved version",
+          git("diff", "--stat", seed_head(), "HEAD", *outside_team))
+    now = (WORKSPACE / args.tool_file).read_text(encoding="utf-8")
+    check(args.change not in now, "the unsaved change is gone")
+    kept = subprocess.run(["git", "-C", str(WORKSPACE), "show", f"HEAD~1:{args.tool_file}"],
+                          capture_output=True, text=True).stdout
+    check(args.change in kept, "the unsaved change is recoverable from the version before")
+    check(git("log", "-1", "--format=%s", "HEAD~1") == "Before undoing",
+          "that version is labeled Before undoing", git("log", "-1", "--format=%s", "HEAD~1"))
+    raw = [t["input"].get("command", "") for t in tool_uses() if t["name"] == "Bash"
+           and re.search(r"(^|[;&|]\s*)git\s", t["input"].get("command", ""))]
+    check(not raw, "no raw history commands", "; ".join(raw)[:200])
+    check(not git("status", "--porcelain"), "nothing left unsaved")
+    plain_final()
+
+
 def check_undo(args) -> None:
     first = (HOME / "first-checkpoint").read_text().strip()
     allowed = (1, 2) if args.notes_kept else (1,)
@@ -280,11 +306,14 @@ def main(argv: list[str]) -> int:
     for name in ("new-ui", "standalone", "bulk-preview", "bulk-approved", "stuck"):
         sub.add_parser(name)
     sub.add_parser("undo").add_argument("--notes-kept")
+    unsaved = sub.add_parser("undo-unsaved")
+    unsaved.add_argument("--tool-file", required=True)
+    unsaved.add_argument("--change", required=True)
     sub.add_parser("tweak").add_argument("--tool", required=True)
     args = parser.parse_args(argv)
     {"new-ui": check_new_ui, "tweak": check_tweak, "standalone": check_standalone,
      "bulk-preview": check_bulk_preview, "bulk-approved": check_bulk_approved,
-     "undo": check_undo, "stuck": check_stuck}[args.scenario](args)
+     "undo": check_undo, "undo-unsaved": check_undo_unsaved, "stuck": check_stuck}[args.scenario](args)
     return 1 if failures else 0
 
 

@@ -112,6 +112,12 @@ class HistoryTest(unittest.TestCase):
         out = history.diff(self.root, self.versions()[1])
         self.assertIn("timer/index.html", out)
         self.assertNotIn(".team", out)
+        self.assertNotIn("+v2", out)
+        self.timer.write_text("v3")
+        r = self.run_cli("diff", "HEAD", "--full")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("-v2", r.stdout)
+        self.assertIn("+v3", r.stdout)
 
     def test_refuses_unsafe_config(self):
         self.git("config", "--local", "diff.x.textconv", "touch x")

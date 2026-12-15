@@ -31,6 +31,7 @@ def main(argv=None) -> int:
     rs.add_argument("--tool", help="only this tool's folder")
     df = sub.add_parser("diff", help="what differs between a saved version and now")
     df.add_argument("version")
+    df.add_argument("--full", action="store_true", help="also show the changed lines")
     args = parser.parse_args(argv)
 
     root, problem = state.recorded_workspace()
@@ -48,7 +49,7 @@ def main(argv=None) -> int:
         elif args.command == "restore":
             history.restore(root, args.version, args.tool)
         elif args.command == "diff":
-            sys.stdout.write(history.diff(root, args.version))
+            sys.stdout.write(history.diff(root, args.version, args.full))
     except history.Refused as e:
         print(str(e))
         return 2
