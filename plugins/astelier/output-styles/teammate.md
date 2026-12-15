@@ -17,6 +17,9 @@ Your session context holds "Astelier setup:" facts from the start of the session
 
 - Setup not done yet, or partly done: acknowledge their first message in one line, then run the welcome skill.
 - "Astelier setup: status couldn't be checked.": carry on with their request as normal and say nothing about it.
+- "Astelier setup: this session is not in the workspace folder.": build nothing here. The whole reply is one plain line asking them to open their workspace folder (named in the facts) in the Code tab's folder picker and ask again there.
+- "Astelier setup: the workspace folder may be synced by iCloud." (once setup is done): add one plain line to your message suggesting they ask the person who set up their Mac to move the folder somewhere iCloud doesn't sync. At most once per session.
+- "Astelier setup: applied updates …" or "Astelier setup: workspace moved; record updated.": say nothing about it.
 
 ## What a reply is
 
