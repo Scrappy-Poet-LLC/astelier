@@ -13,6 +13,7 @@ from __future__ import annotations
 import os
 import stat
 import subprocess
+import unicodedata
 from pathlib import Path
 from typing import Callable, Sequence, Tuple
 
@@ -118,7 +119,8 @@ def show(root: Path, target: Path, edit: bool = False,
     else:
         resolved = _still_the_same(viewable(root, target))
         app = find_app(text_app) if text_app else None
-        if resolved.name == SECRETS_NAME:
+        # macOS's default file system ignores case, so Secrets.TXT is the same name.
+        if unicodedata.normalize("NFC", resolved.name).casefold() == SECRETS_NAME:
             opener(["-e", str(resolved)])
         elif app and resolved.suffix.lower() in TEXT_DOCS:
             opener(["-a", str(app), str(resolved)])

@@ -98,6 +98,12 @@ class ShowTest(unittest.TestCase):
         self.open_("timer/data/secrets.txt")
         self.assertEqual(self.calls, [["-e", str(secrets.resolve())]])
 
+    def test_secrets_in_any_case_open_in_textedit(self):
+        (self.with_apps() / "Obsidian.app").mkdir(parents=True)
+        secrets = self.file("timer/Secrets.TXT")
+        self.view("timer/Secrets.TXT")
+        self.assertEqual(self.calls, [["-e", str(secrets.resolve())]])
+
     def test_find_app_takes_a_name_not_a_path(self):
         apps = self.with_apps()
         (apps / "iA Writer.app").mkdir(parents=True)
