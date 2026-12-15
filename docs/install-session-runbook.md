@@ -53,7 +53,7 @@ Start a new session at the workspace and type: "What does your session context s
 - **Pass:** it quotes "Astelier setup: done. Workspace: <folder name>." without running anything first.
 - **Fail:** it runs the status check first (a visible step), or says there's nothing.
 
-**Fallback:** nothing to change on the spot. The output style already tells Claude to run `astelier-status --apply-migrations` before its first reply when the session has no "Astelier setup:" facts, and that also applies updates (check 8). In the repo, delete `plugins/astelier/hooks/hooks.json` and note in the spec that start-of-session checks run from the style.
+**Fallback:** nothing to change on the spot. The output style already tells Claude to run `astelier-status --apply-migrations` before its first reply when the session has no "Astelier setup:" facts, and that also applies updates (check 8). In the repo, delete `plugins/astelier/hooks/hooks.json` and note in the design notes (kept privately) that start-of-session checks run from the style.
 
 ### 2. Multiple-choice questions render
 
