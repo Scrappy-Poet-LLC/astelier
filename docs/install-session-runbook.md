@@ -32,6 +32,16 @@ GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -C <workspace> config --li
 
 **Fallback:** if every extra key is harmless (it can't name a program, hook, filter or path to run), add it, lowercase, to `_ALLOWED_KEYS` in `plugins/astelier/lib/astelier/workspace.py`, ship that, and ask Claude to "save a version of the setup". A key that can run code is a problem to investigate, not to allow. On the Mac the pack was built on, Apple Git 2.54.0 (Apple Git-157) wrote exactly the six `core.*` keys already allowed.
 
+## Moving the workspace later
+
+Once `/welcome` has recorded the workspace, the pack's helpers refuse any other folder ("Your workspace is already set up in another folder"), because they save, show and trash inside it without a prompt. Moving it is done by hand, on the friend's Mac:
+
+1. Quit the Claude app, then move the folder in Finder. Keep it outside Desktop, Documents and anything else iCloud syncs.
+2. In `~/.claude/astelier/state.json`, set `"workspace"` to the folder's new full path (the real folder, not an alias).
+3. Open the Code tab at the new folder (the project folder control next to the environment selector) and type `/welcome my workspace folder moved here`, so the profile records the new folder too.
+
+Check with `astelier-status` in that session: it prints "Astelier setup: done." and no line saying the session isn't in the workspace folder.
+
 ## Desktop-only checks
 
 ### 1. Hooks run in the Code tab

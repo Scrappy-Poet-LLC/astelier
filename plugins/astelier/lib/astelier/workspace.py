@@ -5,6 +5,7 @@ from __future__ import annotations
 import html
 import os
 import shutil
+import stat
 import subprocess
 from datetime import datetime
 from pathlib import Path
@@ -15,6 +16,22 @@ TEMPLATES = Path(__file__).resolve().parent / "templates"
 FIRST_CHECKPOINT = "Set up your workspace"
 USER_EMAIL = "workspace@localhost"
 SYSTEM_TRASH = "/usr/bin/trash"
+
+# When setup adopts a folder that already holds files, these stay out of the history:
+# copies of them would bloat it for good, and they're rarely what a tool is made of.
+LARGE_BYTES = 50 * 1024 * 1024
+BULK_SUFFIXES = frozenset({
+    # video and audio
+    ".mov", ".mp4", ".m4v", ".avi", ".mkv", ".webm", ".wav", ".aif", ".aiff",
+    # archives and disk images
+    ".zip", ".dmg", ".iso", ".pkg", ".tar", ".gz", ".tgz", ".bz2", ".xz", ".7z", ".rar",
+    # design and 3D source files
+    ".psd", ".psb", ".ai", ".indd", ".sketch", ".fig", ".blend", ".c4d", ".fbx", ".3dm",
+    ".step", ".stp", ".stl", ".obj", ".sldprt", ".sldasm", ".f3d", ".skp",
+    # camera raw photos
+    ".raw", ".cr2", ".cr3", ".nef", ".arw", ".dng",
+})
+LEFT_OUT_HEADING = "# Left out of saved versions at setup: large files and media."
 
 
 # Checkpoints run without a permission prompt, so nothing inside the workspace's
@@ -34,6 +51,10 @@ _ALLOWED_KEYS = frozenset({
 
 class UnsafeGitConfig(Exception):
     """The workspace's git config holds a setting outside the known-safe set."""
+
+
+UNSAFE_CONFIG_MESSAGE = ("Saving a version was stopped because something in your workspace's "
+                         "history settings looks wrong. Ask for help before continuing.")
 
 
 def _run_git(root: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess:
@@ -73,18 +94,67 @@ def _has_commits(root: Path) -> bool:
     return _run_git(root, "rev-parse", "--verify", "-q", "HEAD", check=False).returncode == 0
 
 
-def init(root: Path, friend_name: str) -> None:
+def _set_identity(root: Path, friend_name: str) -> None:
+    """Name and email for saving versions, set locally when missing: global config is
+    never read, so an adopted repository without its own would fail to save."""
+    for key, value in (("user.name", friend_name or "Me"), ("user.email", USER_EMAIL)):
+        if _run_git(root, "config", "--local", "--get", key, check=False).returncode != 0:
+            _git(root, "config", "--local", key, value)
+
+
+def _ignore_pattern(rel: str) -> str:
+    """A .gitignore line matching exactly the file at `rel`, anchored at the root."""
+    escaped = "".join("\\" + c if c in "*?[\\" else c for c in rel)
+    # A line break can't be written in a pattern; "?" matches it (and only one character).
+    escaped = escaped.replace("\n", "?").replace("\r", "?")
+    stripped = escaped.rstrip(" ")
+    return "/" + stripped + "\\ " * (len(escaped) - len(stripped))
+
+
+def _leave_out_bulk(root: Path) -> list[str]:
+    """Add the folder's large files and bulk media to .gitignore before the first save.
+    Returns their paths relative to the root."""
+    listing = _git(root, "ls-files", "--others", "--exclude-standard", "-z")
+    found = []
+    for rel in listing.split("\0"):
+        if not rel or rel.endswith("/"):
+            continue
+        try:
+            info = os.lstat(root / rel)
+        except OSError:
+            continue
+        if stat.S_ISREG(info.st_mode) and (
+                Path(rel).suffix.lower() in BULK_SUFFIXES or info.st_size > LARGE_BYTES):
+            found.append(rel)
+    if found:
+        ignore = root / ".gitignore"
+        text = ignore.read_text(encoding="utf-8") if ignore.exists() else ""
+        if text and not text.endswith("\n"):
+            text += "\n"
+        lines = [LEFT_OUT_HEADING, *(_ignore_pattern(rel) for rel in sorted(found))]
+        ignore.write_text(text + "\n".join(lines) + "\n", encoding="utf-8")
+    return found
+
+
+def init(root: Path, friend_name: str) -> list[str]:
     """Create the workspace layout and its first checkpoint; safe to run again.
 
-    Existing files are never touched, and a checkpoint is made only when
-    something was added or no checkpoint exists yet (an interrupted run).
+    The folder may already hold the friend's own files: they're kept, and before the
+    first checkpoint its large files and bulk media are added to .gitignore. Returns
+    those paths (empty on a rerun). Starter files that already exist are never
+    replaced, and a checkpoint is made only when something was added or no
+    checkpoint exists yet (an interrupted run).
+
+    Raises UnsafeGitConfig, changing nothing, when an existing repository's config
+    holds a setting outside the known-safe set.
     """
     root = Path(root)
     root.mkdir(parents=True, exist_ok=True)
-    if not (root / ".git").exists():
+    if (root / ".git").exists():
+        _check_config(root)
+    else:
         _git(root, "init", "-q")
-        _git(root, "config", "user.name", friend_name or "Me")
-        _git(root, "config", "user.email", USER_EMAIL)
+    _set_identity(root, friend_name)
     layout = [
         (".gitignore", "gitignore"),
         ("CLAUDE.md", "workspace-CLAUDE.md"),
@@ -100,8 +170,13 @@ def init(root: Path, friend_name: str) -> None:
         research.mkdir(parents=True)
         (research / ".gitkeep").touch()
         added.append(True)
-    if any(added) or not _has_commits(root):
+    left_out: list[str] = []
+    if not _has_commits(root):
+        left_out = _leave_out_bulk(root)
         checkpoint(root, FIRST_CHECKPOINT)
+    elif any(added):
+        checkpoint(root, FIRST_CHECKPOINT)
+    return left_out
 
 
 def checkpoint(root: Path, message: str) -> bool:

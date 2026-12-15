@@ -162,6 +162,77 @@ class WorkspaceTest(unittest.TestCase):
         workspace.init(self.root, "Ana")
         self.assertEqual(self.log(), ["Set up your workspace"])
 
+    def test_init_adopts_existing_tools_leaving_large_files_and_media_out(self):
+        (self.root / "Lamp Finder").mkdir(parents=True)
+        (self.root / "Lamp Finder" / "index.html").write_text("<h1>Lamps</h1>")
+        (self.root / "Lamp Finder" / "photo.png").write_bytes(b"png")
+        (self.root / "Footage").mkdir()
+        (self.root / "Footage" / "walkthrough [final].MOV").write_bytes(b"m")
+        (self.root / "Archive.zip").write_bytes(b"z")
+        (self.root / "#render.psd").write_bytes(b"p")
+        big = self.root / "Lamp Finder" / "big model.obj3"
+        with open(big, "wb") as f:
+            f.truncate(workspace.LARGE_BYTES + 1)
+        left_out = workspace.init(self.root, "Ana")
+        self.assertEqual(sorted(left_out), sorted([
+            "#render.psd", "Archive.zip", "Footage/walkthrough [final].MOV",
+            "Lamp Finder/big model.obj3"]))
+        tracked = self.git("ls-files").splitlines()
+        self.assertIn("Lamp Finder/index.html", tracked)
+        self.assertIn("Lamp Finder/photo.png", tracked)
+        for rel in left_out:
+            self.assertNotIn(rel, tracked)
+            self.assertTrue((self.root / rel).exists(), rel)
+        self.assertEqual(self.log(), ["Set up your workspace"])
+        self.assertEqual(self.git("status", "--porcelain"), "")
+        # A rerun finds nothing new and writes the ignore list only once.
+        ignore = (self.root / ".gitignore").read_text()
+        self.assertEqual(workspace.init(self.root, "Ana"), [])
+        self.assertEqual((self.root / ".gitignore").read_text(), ignore)
+
+    def test_large_files_added_after_setup_are_saved_as_usual(self):
+        workspace.init(self.root, "Ana")
+        (self.root / "clip.mov").write_bytes(b"m")
+        self.assertEqual(workspace.init(self.root, "Ana"), [])
+        self.assertTrue(workspace.checkpoint(self.root, "Add a clip"))
+        self.assertIn("clip.mov", self.git("ls-files").splitlines())
+
+    def test_init_keeps_their_own_ignore_rules(self):
+        self.root.mkdir()
+        (self.root / ".gitignore").write_text("secret-notes/")
+        (self.root / "clip.mov").write_bytes(b"m")
+        workspace.init(self.root, "Ana")
+        ignore = (self.root / ".gitignore").read_text()
+        self.assertTrue(ignore.startswith("secret-notes/\n"))
+        self.assertIn("/clip.mov", ignore)
+        self.assertNotIn("clip.mov", self.git("ls-files").splitlines())
+
+    def test_init_over_existing_repository_sets_missing_identity(self):
+        self.root.mkdir()
+        self.git("init", "-q")
+        (self.root / "tool.html").write_text("hi")
+        workspace.init(self.root, "Ana")
+        self.assertEqual(self.git("config", "--local", "user.name").strip(), "Ana")
+        self.assertEqual(self.git("config", "--local", "user.email").strip(), "workspace@localhost")
+        self.assertEqual(self.log(), ["Set up your workspace"])
+
+    def test_init_over_existing_repository_keeps_its_identity(self):
+        self.root.mkdir()
+        self.git("init", "-q")
+        self.git("config", "user.name", "Ana B")
+        self.git("config", "user.email", "ana@example.com")
+        workspace.init(self.root, "Ana")
+        self.assertEqual(self.git("config", "--local", "user.name").strip(), "Ana B")
+        self.assertEqual(self.git("config", "--local", "user.email").strip(), "ana@example.com")
+
+    def test_init_refuses_existing_repository_with_unsafe_config(self):
+        self.root.mkdir()
+        self.git("init", "-q")
+        self.git("config", "--local", "core.sshCommand", "touch x")
+        with self.assertRaises(workspace.UnsafeGitConfig):
+            workspace.init(self.root, "Ana")
+        self.assertFalse((self.root / "Home.html").exists())
+
     def test_checkpoint_noop_returns_false(self):
         workspace.init(self.root, "Ana")
         self.assertFalse(workspace.checkpoint(self.root, "Nothing"))
@@ -224,6 +295,28 @@ class WorkspaceTest(unittest.TestCase):
                                    "workspace's history settings looks wrong. Ask for help "
                                    "before continuing.\n")
         self.assertEqual(len(self.log()), 2)
+
+    def test_cli_workspace_reports_unsafe_config_plainly(self):
+        self.root.mkdir()
+        self.git("init", "-q")
+        self.git("config", "--local", "core.pager", "touch x")
+        r = subprocess.run([sys.executable, "-I", str(BIN / "astelier-setup"), "workspace",
+                            str(self.root)], capture_output=True, text=True, env=dict(os.environ))
+        self.assertEqual(r.returncode, 2)
+        self.assertEqual(r.stdout, "Saving a version was stopped because something in your "
+                                   "workspace's history settings looks wrong. Ask for help "
+                                   "before continuing.\n")
+        from astelier import state
+        self.assertNotIn("workspace", state.read()["steps_done"])
+
+    def test_cli_workspace_says_when_files_are_left_out(self):
+        self.root.mkdir()
+        (self.root / "clip.mov").write_bytes(b"m")
+        r = subprocess.run([sys.executable, "-I", str(BIN / "astelier-setup"), "workspace",
+                            str(self.root)], capture_output=True, text=True, env=dict(os.environ))
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertEqual(r.stdout, "Large files and media already in this folder stay out of "
+                                   "saved versions.\nYour workspace is ready.\n")
 
 
 if __name__ == "__main__":

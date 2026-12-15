@@ -123,9 +123,14 @@ def _show() -> int:
     return 0
 
 
+_LOCKED = "Your workspace is already set up in another folder, so nothing was done."
+
+
 def _workspace_root(raw: str) -> Path | None:
     """The workspace folder, resolved once, or None after printing why it can't be used.
-    A shortcut (symlink) is refused, so the recorded folder can't be redirected later."""
+    A shortcut (symlink) is refused, so the recorded folder can't be redirected later.
+    Once a workspace is recorded it's the only one: moving it is done by hand (see the
+    install-session runbook), since helpers act inside it without a prompt."""
     given = Path(raw).expanduser()
     if given.is_symlink():
         print("That workspace folder is a shortcut to another folder, so nothing was done.")
@@ -139,6 +144,10 @@ def _workspace_root(raw: str) -> Path | None:
     if problem:
         print(problem)
         return None
+    recorded = state.read()["workspace"]
+    if recorded and Path(recorded).expanduser().resolve() != resolved:
+        print(_LOCKED)
+        return None
     return resolved
 
 
@@ -148,12 +157,17 @@ def _workspace(args) -> int:
         return 2
     p = profile.read()
     try:
-        workspace.init(root, (p.name if p else "") or "Me")
+        left_out = workspace.init(root, (p.name if p else "") or "Me")
+    except workspace.UnsafeGitConfig:
+        print(workspace.UNSAFE_CONFIG_MESSAGE)
+        return 2
     except (OSError, subprocess.CalledProcessError):
         print("Your workspace couldn't be set up.")
         return 1
     if not _record("workspace", str(root)):
         return 1
+    if left_out:
+        print("Large files and media already in this folder stay out of saved versions.")
     print("Your workspace is ready.")
     return 0
 

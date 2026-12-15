@@ -105,6 +105,21 @@ class WorkspaceGuardTest(unittest.TestCase):
         from astelier import profile
         self.assertEqual(profile.read().workspace, str(folder.resolve()))
 
+    def test_recorded_workspace_is_locked(self):
+        first, other = self.home / "Tools", self.home / "Other"
+        first.mkdir()
+        other.mkdir()
+        self.assertEqual(self.run_bin("astelier-setup", "workspace", str(first)).returncode, 0)
+        locked = "Your workspace is already set up in another folder, so nothing was done.\n"
+        r = self.run_bin("astelier-setup", "workspace", str(other))
+        self.assertEqual((r.returncode, r.stdout), (2, locked))
+        r = self.run_bin("astelier-setup", "profile", "--workspace", str(other))
+        self.assertEqual((r.returncode, r.stdout), (2, locked))
+        self.assertFalse((other / ".git").exists())
+        self.assertEqual(state.read()["workspace"], str(first.resolve()))
+        # The same folder again is a rerun, not a move.
+        self.assertEqual(self.run_bin("astelier-setup", "workspace", str(first)).returncode, 0)
+
     def test_checkpoint_refuses_an_unsafe_recorded_workspace(self):
         for label, folder in self.bad().items():
             state.write({**state.read(), "workspace": str(folder)})
