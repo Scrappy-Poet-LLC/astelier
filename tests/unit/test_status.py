@@ -172,14 +172,14 @@ class RenameTest(unittest.TestCase):
         self.old.rename(new)
         r = self.cli("--apply-migrations", cwd=str(new))
         self.assertEqual(r.returncode, 0, r.stdout)
-        self.assertEqual(r.stdout, "Astelier setup: done. Workspace: Ana's Studio.\n"
+        self.assertEqual(r.stdout, "Astelier setup: done. Workspace: Ana's Studio. Vault: My Astelier.\n"
                                    "Astelier setup: workspace moved; record updated.\n")
         self.assertEqual(state.read()["workspace"], str(new))
         from astelier import profile
         self.assertEqual(profile.read().workspace, str(new))
         # Only once: the next session finds the record already right.
         self.assertEqual(self.cli(cwd=str(new)).stdout,
-                         "Astelier setup: done. Workspace: Ana's Studio.\n")
+                         "Astelier setup: done. Workspace: Ana's Studio. Vault: My Astelier.\n")
 
     def test_folder_with_another_or_no_id_not_adopted(self):
         self.old.rename(self.home / "Gone")
@@ -203,6 +203,22 @@ class RenameTest(unittest.TestCase):
         (copy / ".team" / "workspace-id").write_text((self.old / ".team" / "workspace-id").read_text())
         self.assertNotIn("moved", self.cli(cwd=str(copy)).stdout)
         self.assertEqual(state.read()["workspace"], str(self.old.resolve()))
+
+    def test_a_renamed_vault_is_followed_quietly(self):
+        vault_id = state.read()["vault_id"]
+        self.assertEqual((state.read()["vault"], len(vault_id)), ("My Astelier", 32))
+        (self.old / "My Astelier").rename(self.old / "Studio\nNotes")
+        r = self.cli("--apply-migrations", cwd=str(self.old))
+        self.assertEqual(r.stdout, "Astelier setup: done. Workspace: My Astelier. Vault: Studio Notes.\n")
+        self.assertEqual(state.read()["vault"], "Studio\nNotes")
+        self.assertEqual(state.read()["vault_id"], vault_id)
+        # A copy of the vault under another name, or one with another id, isn't followed.
+        (self.old / "Studio\nNotes").rename(self.old / "Gone")
+        other = self.old / "Other" / ".obsidian"
+        other.mkdir(parents=True)
+        (other / "astelier-vault.json").write_text(json.dumps({"id": "0" * 32}))
+        self.cli(cwd=str(self.old))
+        self.assertEqual(state.read()["vault"], "Gone")
 
     def test_a_linked_session_folder_not_adopted(self):
         moved = self.home / "Moved"

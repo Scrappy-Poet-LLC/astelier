@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -99,16 +100,21 @@ class WorkspaceTest(unittest.TestCase):
 
     def test_init_creates_layout_and_first_checkpoint(self):
         workspace.init(self.root, "Ana")
+        vault = self.root / "My Astelier"
         for rel in (".gitignore", "CLAUDE.md", "Home.html", "design-system/tokens.css",
-                    "design-system/guidelines.md", ".team/notes.md", ".team/usage-log.md",
-                    "Research/README.md"):
+                    ".team/notes.md", ".team/usage-log.md", "My Astelier/Research/README.md",
+                    "My Astelier/Design guidelines.md"):
             self.assertTrue((self.root / rel).is_file(), rel)
-        self.assertFalse((self.root / ".team" / "research").exists())
-        readme = (self.root / "Research/README.md").read_text()
+        self.assertTrue((self.root / "Tools").is_dir())
+        for gone in ("Research", "design-system/guidelines.md", ".obsidian"):
+            self.assertFalse((self.root / gone).exists(), gone)
+        self.assertEqual((vault / "Design guidelines.md").read_text(), "# Design guidelines\n")
+        readme = (vault / "Research/README.md").read_text()
         self.assertTrue(readme.startswith("# Research\n"))
         self.assertNotIn("git", readme.lower())
         self.assertNotIn("Research", (self.root / "Home.html").read_text())
-        self.assertIn("Research/README.md", self.git("ls-files").splitlines())
+        tracked = self.git("ls-files").splitlines()
+        self.assertIn("My Astelier/Research/README.md", tracked)
         self.assertEqual(self.log(), ["Set up your workspace"])
         self.assertEqual(self.git("config", "user.name").strip(), "Ana")
         self.assertEqual(self.git("config", "user.email").strip(), "workspace@localhost")
@@ -124,14 +130,62 @@ class WorkspaceTest(unittest.TestCase):
         self.assertIn("design-system/tokens.css", home)
         self.assertNotIn("git", home.lower())
         self.assertIsNotNone(workspace.read_id(self.root))
-        self.assertIn(".team/workspace-id", self.git("ls-files").splitlines())
-        self.assertIn(".obsidian/app.json", self.git("ls-files").splitlines())
-        self.assertEqual(json.loads((self.root / ".obsidian/app.json").read_text()),
-                         workspace.OBSIDIAN_SETTINGS)
-        (self.root / ".obsidian/workspace.json").write_text("{}")
-        (self.root / ".obsidian/cache").write_text("x")
+        self.assertIn(".team/workspace-id", tracked)
+        # The vault holds only its id among Obsidian's settings: nothing to hide.
+        self.assertEqual([p.name for p in (vault / ".obsidian").iterdir()], ["astelier-vault.json"])
+        self.assertIn("My Astelier/.obsidian/astelier-vault.json", tracked)
+        vault_id = workspace.read_vault_id(vault)
+        self.assertRegex(vault_id or "", r"^[0-9a-f]{32}$")
+        self.assertNotEqual(vault_id, workspace.read_id(self.root))
+        self.assertEqual(workspace.find_vault(self.root), vault)
+        self.assertEqual(workspace.find_vault(self.root, vault_id), vault)
+        self.assertIsNone(workspace.find_vault(self.root, "0" * 32))
+        (vault / ".obsidian/workspace.json").write_text("{}")
+        (vault / ".obsidian/workspace-mobile.json").write_text("{}")
+        (vault / ".obsidian/cache").write_text("x")
         self.assertEqual(self.git("status", "--porcelain"), "")
+        (vault / ".obsidian/app.json").write_text("{}")
+        self.assertIn("app.json", self.git("status", "--porcelain"))
         self.assertNotIn("git", (self.root / "CLAUDE.md").read_text().lower().replace("gitignore", ""))
+
+    def test_tools_data_folders_and_secrets_stay_out(self):
+        workspace.init(self.root, "Ana")
+        data = self.root / "Tools" / "lamp" / "data"
+        data.mkdir(parents=True)
+        (data / "secrets.txt").write_text("key")
+        (data / "parts.csv").write_text("a,b\n")
+        (self.root / "Tools" / "lamp" / "index.html").write_text("hi")
+        self.assertTrue(workspace.checkpoint(self.root, "Add the lamp"))
+        tracked = self.git("ls-files").splitlines()
+        self.assertIn("Tools/lamp/index.html", tracked)
+        self.assertFalse(any("/data/" in t for t in tracked), tracked)
+
+    def test_rerun_keeps_a_renamed_vault(self):
+        workspace.init(self.root, "Ana")
+        vault_id = workspace.read_vault_id(self.root / "My Astelier")
+        (self.root / "My Astelier").rename(self.root / "Studio")
+        (self.root / "Studio" / "Design guidelines.md").unlink()
+        workspace.init(self.root, "Ana")
+        self.assertFalse((self.root / "My Astelier").exists())
+        self.assertTrue((self.root / "Studio" / "Design guidelines.md").is_file())
+        self.assertEqual(workspace.read_vault_id(self.root / "Studio"), vault_id)
+
+    def test_a_linked_or_unreadable_vault_id_is_not_a_vault(self):
+        workspace.init(self.root, "Ana")
+        vault = self.root / "My Astelier"
+        id_file = vault / ".obsidian" / "astelier-vault.json"
+        real = id_file.read_text()
+        elsewhere = self.base / "elsewhere"
+        (elsewhere / ".obsidian").mkdir(parents=True)
+        (elsewhere / ".obsidian" / "astelier-vault.json").write_text(real)
+        (self.root / "Link").symlink_to(elsewhere, target_is_directory=True)
+        self.assertEqual(workspace.vaults(self.root), [vault])
+        for bad in ("not json", '{"id": "short"}', '["x"]', '{"id": 7}'):
+            id_file.write_text(bad)
+            self.assertIsNone(workspace.find_vault(self.root), bad)
+        id_file.unlink()
+        id_file.symlink_to(elsewhere / ".obsidian" / "astelier-vault.json")
+        self.assertIsNone(workspace.read_vault_id(vault))
 
     def test_init_twice_keeps_history(self):
         workspace.init(self.root, "Ana")
@@ -271,21 +325,54 @@ class WorkspaceTest(unittest.TestCase):
                                                        "to another place, so nothing was done.\n"))
         self.assertEqual(list(outside.iterdir()), [])
 
-    def test_init_refuses_a_linked_research_folder(self):
-        outside = self.base / "elsewhere"
-        outside.mkdir()
-        self.root.mkdir()
-        (self.root / "Research").symlink_to(outside, target_is_directory=True)
+    def test_init_refuses_linked_vault_and_tools_folders(self):
+        for rel in ("My Astelier", "My Astelier/Research", "My Astelier/.obsidian", "Tools"):
+            with self.subTest(rel=rel):
+                outside = self.base / "elsewhere"
+                outside.mkdir()
+                root = self.base / "Linked"
+                link = root / rel
+                link.parent.mkdir(parents=True)
+                link.symlink_to(outside, target_is_directory=True)
+                with self.assertRaises(workspace.LinkedPath):
+                    workspace.init(root, "Ana")
+                self.assertEqual(list(outside.iterdir()), [])
+                self.assertFalse((root / ".git").exists())
+                shutil.rmtree(root)
+                outside.rmdir()
+
+    def test_init_refuses_a_linked_vault_file(self):
+        outside = self.base / "outside.md"
+        outside.write_text("theirs\n")
+        (self.root / "My Astelier").mkdir(parents=True)
+        (self.root / "My Astelier" / "Design guidelines.md").symlink_to(outside)
         with self.assertRaises(workspace.LinkedPath):
             workspace.init(self.root, "Ana")
-        self.assertEqual(list(outside.iterdir()), [])
+        self.assertEqual(outside.read_text(), "theirs\n")
 
-    def test_init_adopts_an_existing_research_folder_keeping_its_files(self):
+    def test_init_adopts_their_folders_keeping_them_in_place(self):
         (self.root / "Research").mkdir(parents=True)
         (self.root / "Research" / "mine.md").write_text("mine")
+        (self.root / "My Astelier" / "Research").mkdir(parents=True)
+        (self.root / "My Astelier" / "Research" / "README.md").write_text("their readme")
+        (self.root / "lamp").mkdir()
+        (self.root / "lamp" / "index.html").write_text("lamp")
         workspace.init(self.root, "Ana")
         self.assertEqual((self.root / "Research" / "mine.md").read_text(), "mine")
-        self.assertTrue((self.root / "Research" / "README.md").is_file())
+        self.assertFalse((self.root / "Research" / "README.md").exists())
+        self.assertEqual((self.root / "My Astelier" / "Research" / "README.md").read_text(),
+                         "their readme")
+        self.assertEqual((self.root / "lamp" / "index.html").read_text(), "lamp")
+        self.assertFalse((self.root / "Tools" / "lamp").exists())
+        self.assertIsNotNone(workspace.find_vault(self.root))
+
+    def test_adopting_a_folder_that_is_already_a_vault_leaves_its_settings_alone(self):
+        (self.root / ".obsidian").mkdir(parents=True)
+        (self.root / ".obsidian" / "app.json").write_text('{"mine": true}')
+        workspace.init(self.root, "Ana")
+        self.assertEqual([p.name for p in (self.root / ".obsidian").iterdir()], ["app.json"])
+        self.assertEqual((self.root / ".obsidian" / "app.json").read_text(), '{"mine": true}')
+        self.assertTrue((self.root / "My Astelier" / ".obsidian" / "astelier-vault.json").is_file())
 
     def test_init_refuses_a_dangling_link(self):
         self.root.mkdir()
@@ -294,16 +381,18 @@ class WorkspaceTest(unittest.TestCase):
             workspace.init(self.root, "Ana")
         self.assertFalse((self.base / "nowhere.html").exists())
 
-    def test_rerun_keeps_the_id_and_their_obsidian_settings(self):
-        self.root.mkdir()
-        (self.root / ".obsidian").mkdir()
-        (self.root / ".obsidian" / "app.json").write_text('{"mine": true}')
+    def test_rerun_keeps_the_ids_and_their_obsidian_settings(self):
+        vault = self.root / "My Astelier"
+        (vault / ".obsidian").mkdir(parents=True)
+        (vault / ".obsidian" / "app.json").write_text('{"mine": true}')
         (self.root / ".gitignore").write_text("mine/\n")
         workspace.init(self.root, "Ana")
         first = workspace.read_id(self.root)
+        first_vault = workspace.read_vault_id(vault)
         workspace.init(self.root, "Ana")
         self.assertEqual(workspace.read_id(self.root), first)
-        self.assertEqual((self.root / ".obsidian" / "app.json").read_text(), '{"mine": true}')
+        self.assertEqual(workspace.read_vault_id(vault), first_vault)
+        self.assertEqual((vault / ".obsidian" / "app.json").read_text(), '{"mine": true}')
         ignore = (self.root / ".gitignore").read_text().splitlines()
         template = [l for l in (workspace.TEMPLATES / "gitignore").read_text().splitlines() if l]
         self.assertEqual(ignore, ["mine/", *template])
@@ -338,20 +427,11 @@ class WorkspaceTest(unittest.TestCase):
         self.assertNotIn("Lamp/data/secrets.txt", tracked)
         self.assertIn("Lamp/index.html", tracked)
         ignore = (self.root / ".gitignore").read_text().splitlines()
-        for line in ("node_modules/", "*/data/", ".env", "*.key", "*.pem", ".DS_Store",
-                     ".claude/settings.local.json", ".obsidian/workspace*.json",
-                     ".obsidian/cache"):
+        for line in ("node_modules/", "*/data/", "Tools/*/data/", ".env", "*.key", "*.pem",
+                     ".DS_Store", ".claude/settings.local.json", "*/.obsidian/workspace*.json",
+                     "*/.obsidian/cache"):
             self.assertIn(line, ignore)
         self.assertEqual(ignore[0], "secret-notes/")
-
-    def test_init_refuses_a_linked_obsidian_folder(self):
-        outside = self.base / "vault-elsewhere"
-        outside.mkdir()
-        self.root.mkdir()
-        (self.root / ".obsidian").symlink_to(outside, target_is_directory=True)
-        with self.assertRaises(workspace.LinkedPath):
-            workspace.init(self.root, "Ana")
-        self.assertEqual(list(outside.iterdir()), [])
 
     def test_checkpoint_noop_returns_false(self):
         workspace.init(self.root, "Ana")

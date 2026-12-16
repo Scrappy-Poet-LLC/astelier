@@ -62,30 +62,83 @@ class LinkedPath(Exception):
 
 LINKED_MESSAGE = "Something in that folder is a shortcut to another place, so nothing was done."
 
-# What setup writes, as (destination, template). Their folders and the history
-# folder are checked for links too.
+# What setup writes at the workspace root, as (destination, template). Their folders and
+# the history folder are checked for links too.
 LAYOUT = [
     (".gitignore", "gitignore"),
     ("CLAUDE.md", "workspace-CLAUDE.md"),
     ("Home.html", "Home.html"),
     ("design-system/tokens.css", "design-system/tokens.css"),
-    ("design-system/guidelines.md", "design-system/guidelines.md"),
     (".team/notes.md", "team/notes.md"),
     (".team/usage-log.md", "team/usage-log.md"),
-    ("Research/README.md", "research/README.md"),
 ]
 WORKSPACE_ID = ".team/workspace-id"
-OBSIDIAN_APP = ".obsidian/app.json"
-_WRITTEN = (".git", "design-system", ".team", "Research", WORKSPACE_ID, ".obsidian",
-            OBSIDIAN_APP, *(dest for dest, _ in LAYOUT))
+# Every new tool's source lives in its own folder in here. Folders an adopted workspace
+# already held stay where they were.
+TOOLS = "Tools"
+_WRITTEN = (".git", "design-system", ".team", TOOLS, WORKSPACE_ID,
+            *(dest for dest, _ in LAYOUT))
 
-# The workspace is also an Obsidian vault. Its settings are saved with everything else,
-# except the files Obsidian rewrites on every click; these lines are in the gitignore
+# The Obsidian vault: a subfolder of the workspace holding what the friend reads (research,
+# the design guidelines). Tool source is never inside it, so Obsidian shows nothing to hide.
+# Renaming the vault in Obsidian renames only this folder; the id file inside it lets the
+# pack find it again under its new name.
+VAULT_NAME = "My Astelier"
+VAULT_ID = ".obsidian/astelier-vault.json"
+# What setup writes inside the vault, as (destination, template).
+VAULT_LAYOUT = [
+    ("Research/README.md", "vault/Research/README.md"),
+    ("Design guidelines.md", "vault/Design guidelines.md"),
+]
+_VAULT_WRITTEN = (".obsidian", "Research", VAULT_ID, *(dest for dest, _ in VAULT_LAYOUT))
+
+# Obsidian's own settings are saved with everything else, except the files it rewrites on
+# every click; these lines, matching the vault under any name, are in the gitignore
 # template and added to an adopted folder's own .gitignore.
-OBSIDIAN_VOLATILE = (".obsidian/workspace*.json", ".obsidian/cache")
-# Kept out of Obsidian's file list (Settings > Files and links > Excluded files): package
-# folders, tools' data folders and the history. A filter between slashes is a pattern.
-OBSIDIAN_SETTINGS = {"userIgnoreFilters": ["node_modules/", ".git/", "/^[^/]+/data(/|$)/"]}
+OBSIDIAN_VOLATILE = ("*/.obsidian/workspace*.json", "*/.obsidian/cache")
+
+
+def _read_id_text(text: str) -> str | None:
+    text = text.strip()
+    return text if len(text) == 32 and all(c in "0123456789abcdef" for c in text) else None
+
+
+def read_vault_id(folder: Path) -> str | None:
+    """The vault id in `folder`, or None when it isn't the pack's vault. Links are never
+    followed: the folder, its .obsidian and the id file must all be real."""
+    folder = Path(folder)
+    if any(p.is_symlink() for p in (folder, folder / ".obsidian", folder / VAULT_ID)):
+        return None
+    try:
+        data = json.loads((folder / VAULT_ID).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    ident = data.get("id") if isinstance(data, dict) else None
+    return _read_id_text(ident) if isinstance(ident, str) else None
+
+
+def vaults(root: Path, vault_id: str | None = None) -> list[Path]:
+    """The workspace's immediate subfolders holding a vault id (`vault_id` when given),
+    by name."""
+    try:
+        entries = sorted(Path(root).iterdir(), key=lambda p: p.name)
+    except OSError:
+        return []
+    found = []
+    for entry in entries:
+        if entry.is_symlink() or not entry.is_dir():
+            continue
+        ident = read_vault_id(entry)
+        if ident and (vault_id is None or ident == vault_id):
+            found.append(entry)
+    return found
+
+
+def find_vault(root: Path, vault_id: str | None = None) -> Path | None:
+    """The vault folder: the first immediate subfolder holding `vault_id` (any vault id
+    when None), or None."""
+    found = vaults(root, vault_id)
+    return found[0] if found else None
 
 
 UNSAFE_CONFIG_MESSAGE = ("Saving a version was stopped because something in your workspace's "
@@ -117,10 +170,11 @@ def _render(name: str, friend_name: str) -> str:
                 .replace("{{updated}}", datetime.now().strftime("%Y-%m-%d %H:%M")))
 
 
-def _refuse_links(root: Path) -> None:
+def _refuse_links(root: Path, vault: str) -> None:
     """Raises LinkedPath when anything setup writes, or a folder it writes into, is a
     symlink: an adopted folder could otherwise send a write outside the workspace."""
-    if any((root / rel).is_symlink() for rel in _WRITTEN):
+    written = (*_WRITTEN, vault, *(f"{vault}/{rel}" for rel in _VAULT_WRITTEN))
+    if any((root / rel).is_symlink() for rel in written):
         raise LinkedPath(LINKED_MESSAGE)
 
 
@@ -194,10 +248,10 @@ def _set_up_before(root: Path) -> bool:
 def read_id(root: Path) -> str | None:
     """The workspace's id, kept in its team notes so it survives a rename, or None."""
     try:
-        text = (Path(root) / WORKSPACE_ID).read_text(encoding="utf-8").strip()
+        text = (Path(root) / WORKSPACE_ID).read_text(encoding="utf-8")
     except (OSError, ValueError):
         return None
-    return text if len(text) == 32 and all(c in "0123456789abcdef" for c in text) else None
+    return _read_id_text(text)
 
 
 def _leave_out_bulk(root: Path) -> list[str]:
@@ -229,11 +283,12 @@ def init(root: Path, friend_name: str) -> list[str]:
     """Create the workspace layout and its first checkpoint; safe to run again.
 
     The folder may already hold the friend's own files, and its own history: they're
-    kept. Until the pack's first save exists, every line of the template .gitignore
-    (secrets, data folders, Obsidian's volatile files) is merged into the folder's own
-    .gitignore and its large files and bulk media are added, before anything is
-    saved. Returns those paths (empty on a rerun). Starter files that already exist are never
-    replaced, and a checkpoint is made only when something was added or no
+    kept where they are. The vault is the subfolder holding a vault id, whatever it's
+    called now, or a new `My Astelier`. Until the pack's first save exists, every line of
+    the template .gitignore (secrets, data folders, Obsidian's volatile files) is merged
+    into the folder's own .gitignore and its large files and bulk media are added, before
+    anything is saved. Returns those paths (empty on a rerun). Starter files that already
+    exist are never replaced, and a checkpoint is made only when something was added or no
     checkpoint exists yet (an interrupted run).
 
     Raises UnsafeGitConfig, changing nothing, when an existing repository's config
@@ -242,20 +297,22 @@ def init(root: Path, friend_name: str) -> list[str]:
     """
     root = Path(root)
     root.mkdir(parents=True, exist_ok=True)
-    _refuse_links(root)
+    vault = find_vault(root) or root / VAULT_NAME
+    _refuse_links(root, vault.name)
     if (root / ".git").exists():
         _check_config(root)
     else:
         _git(root, "init", "-q")
     _set_identity(root, friend_name)
     added = [_write_if_missing(root / dest, tmpl, friend_name) for dest, tmpl in LAYOUT]
+    added += [_write_if_missing(vault / dest, tmpl, friend_name) for dest, tmpl in VAULT_LAYOUT]
+    (root / TOOLS).mkdir(exist_ok=True)
     if not (root / WORKSPACE_ID).exists():
         _write_new(root / WORKSPACE_ID, secrets.token_hex(16) + "\n")
         added.append(True)
-    obsidian = root / OBSIDIAN_APP
-    if not (root / ".obsidian").exists():
-        obsidian.parent.mkdir()
-        _write_new(obsidian, json.dumps(OBSIDIAN_SETTINGS, indent=2) + "\n")
+    if read_vault_id(vault) is None:
+        (vault / ".obsidian").mkdir(parents=True, exist_ok=True)
+        _write_new(vault / VAULT_ID, json.dumps({"id": secrets.token_hex(16)}) + "\n")
         added.append(True)
     left_out: list[str] = []
     if not _set_up_before(root):

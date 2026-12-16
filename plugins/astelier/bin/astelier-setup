@@ -19,10 +19,10 @@ def _stamp() -> str:
     return os.environ.get("ASTELIER_STAMP") or datetime.now().strftime("%Y%m%d-%H%M%S")
 
 
-def _record(step: str, workspace_path: str | None = None,
-            workspace_id: str | None = None) -> bool:
+def _record(step: str, workspace_path: str | None = None, workspace_id: str | None = None,
+            vault: str | None = None, vault_id: str | None = None) -> bool:
     try:
-        state.record_step(step, migrations.CURRENT, workspace_path, workspace_id)
+        state.record_step(step, migrations.CURRENT, workspace_path, workspace_id, vault, vault_id)
     except OSError:
         print("Your setup progress couldn't be saved.")
         return False
@@ -173,7 +173,11 @@ def _workspace(args) -> int:
     except (OSError, subprocess.CalledProcessError):
         print("Your workspace couldn't be set up.")
         return 1
-    if not _record("workspace", str(root), workspace.read_id(root) or ""):
+    # On a rerun the recorded vault is kept, even when a copy of it sits next to it.
+    vault = workspace.find_vault(root, state.read()["vault_id"] or None) or workspace.find_vault(root)
+    vault_id = workspace.read_vault_id(vault) if vault else None
+    if not _record("workspace", str(root), workspace.read_id(root) or "",
+                   vault.name if vault else "", vault_id or ""):
         return 1
     if left_out:
         print("Large files and media already in this folder stay out of saved versions.")

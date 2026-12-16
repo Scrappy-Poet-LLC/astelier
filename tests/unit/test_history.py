@@ -30,6 +30,7 @@ class HistoryTest(unittest.TestCase):
         self.root = self.base / "Ana's Tools"
         workspace.init(self.root, "Ana")
         state.record_step("workspace", 1, str(self.root))
+        self.vault = self.root / workspace.VAULT_NAME
         self.timer = self.root / "timer" / "index.html"
         self.timer.parent.mkdir()
         self.timer.write_text("v1")
@@ -68,8 +69,8 @@ class HistoryTest(unittest.TestCase):
         self.assertEqual(sorted(outside), ["new tool/a.html", "timer/index.html"])
         r = self.run_cli("status")
         self.assertEqual(r.returncode, 0)
-        self.assertTrue(r.stdout.startswith("Unsaved changes outside the team notes or research: yes\n"
-                                            "Unsaved changes in the team notes or research: yes\n"))
+        self.assertTrue(r.stdout.startswith("Unsaved changes outside the team notes and vault: yes\n"
+                                            "Unsaved changes in the team notes or vault: yes\n"))
 
     def test_restore_whole_workspace_keeps_team_notes(self):
         first = self.versions()[2]
@@ -79,23 +80,24 @@ class HistoryTest(unittest.TestCase):
         self.assertEqual((self.root / ".team" / "notes.md").read_text(), "now")
         self.assertEqual(history.diff(self.root, first), "")
 
-    def test_restore_whole_workspace_keeps_research(self):
+    def test_restore_whole_workspace_keeps_the_vault(self):
         first = self.versions()[2]
-        note = self.root / "Research" / "2026-12-15-pricing.md"
+        note = self.vault / "Research" / "2026-12-15-pricing.md"
         note.write_text("# Pricing\nReply: pasted")
-        readme = self.root / "Research" / "README.md"
-        readme.write_text("edited")
+        guidelines = self.vault / "Design guidelines.md"
+        guidelines.write_text("edited")
         outside, kept = history.unsaved(self.root)
         self.assertEqual((outside, sorted(kept)),
-                         ([], ["Research/2026-12-15-pricing.md", "Research/README.md"]))
+                         ([], ["My Astelier/Design guidelines.md",
+                               "My Astelier/Research/2026-12-15-pricing.md"]))
         history.restore(self.root, first)
         self.assertFalse(self.timer.exists())
         self.assertEqual(note.read_text(), "# Pricing\nReply: pasted")
-        self.assertEqual(readme.read_text(), "edited")
+        self.assertEqual(guidelines.read_text(), "edited")
         self.assertEqual(history.diff(self.root, first), "")
 
     def test_restore_after_research_was_saved_keeps_it(self):
-        note = self.root / "Research" / "2026-12-15-pricing.md"
+        note = self.vault / "Research" / "2026-12-15-pricing.md"
         note.write_text("one")
         workspace.checkpoint(self.root, "Add research")
         note.write_text("two")
@@ -104,18 +106,35 @@ class HistoryTest(unittest.TestCase):
         self.assertEqual(note.read_text(), "two")
         self.assertNotIn("Research", history.diff(self.root, self.versions()[3]))
 
+    def test_a_renamed_vault_is_kept_and_its_old_name_never_comes_back(self):
+        first = self.versions()[2]
+        renamed = self.root / "Studio Notes"
+        self.vault.rename(renamed)
+        (renamed / "Research" / "idea.md").write_text("mine")
+        # Unsaved, both the old name (gone) and the new one count as the vault.
+        outside, kept = history.unsaved(self.root)
+        self.assertEqual(outside, [])
+        self.assertTrue(any(p.startswith("My Astelier/") for p in kept))
+        self.assertTrue(any(p.startswith("Studio Notes/") for p in kept))
+        workspace.checkpoint(self.root, "Renamed the vault")
+        history.restore(self.root, first)
+        self.assertFalse(self.vault.exists())
+        self.assertEqual((renamed / "Research" / "idea.md").read_text(), "mine")
+        self.assertFalse(self.timer.exists())
+        self.assertEqual(history.diff(self.root, first), "")
+        self.assertEqual(history.kept(self.root, first), (".team", "My Astelier", "Studio Notes"))
+
     def test_kept_folders_match_any_letter_case(self):
         first = self.versions()[2]
-        lower = self.root / "research"
-        lower.mkdir(exist_ok=True)
-        (lower / "note.md").write_text("mine")
+        upper = self.root / "MY ASTELIER" / "Research"
+        (upper / "note.md").write_text("mine")
         outside, kept = history.unsaved(self.root)
         self.assertEqual(outside, [])
         self.assertTrue(kept)
         history.restore(self.root, first)
-        self.assertEqual((lower / "note.md").read_text(), "mine")
+        self.assertEqual((upper / "note.md").read_text(), "mine")
         self.assertNotIn("note.md", history.diff(self.root, first))
-        for tool in ("research", "RESEARCH", ".TEAM"):
+        for tool in ("my astelier", "MY ASTELIER", ".TEAM", "tools"):
             with self.assertRaises(history.Refused, msg=tool):
                 history.restore(self.root, self.versions()[1], tool)
 
@@ -127,6 +146,20 @@ class HistoryTest(unittest.TestCase):
         self.assertEqual((r.returncode, r.stdout), (0, ""))
         self.assertEqual(self.timer.read_text(), "v1")
         self.assertEqual((self.root / "Home.html").read_text(), "changed")
+
+    def test_restore_one_tool_in_the_tools_folder(self):
+        lamp = self.root / "Tools" / "lamp" / "index.html"
+        lamp.parent.mkdir()
+        lamp.write_text("one")
+        workspace.checkpoint(self.root, "Add the lamp")
+        added = self.versions()[0]
+        for name in ("Tools/lamp", "tools/lamp/"):
+            lamp.write_text("two")
+            workspace.checkpoint(self.root, "Change the lamp")
+            history.restore(self.root, added, name)
+            self.assertEqual(lamp.read_text(), "one", name)
+            workspace.checkpoint(self.root, "Went back")
+        self.assertEqual(self.timer.read_text(), "v2")
 
     def test_restore_refuses_while_work_is_unsaved(self):
         self.timer.write_text("unsaved")
@@ -140,7 +173,8 @@ class HistoryTest(unittest.TestCase):
         for version in ("-p", "nope", "--source=HEAD"):
             r = self.run_cli("restore", version)
             self.assertEqual(r.returncode, 2, version)
-        for tool in ("..", ".team", "Research", "Research/", "../x", "a/b", ".git", "-x"):
+        for tool in ("..", ".team", "My Astelier", "My Astelier/", "Tools", "../x", "a/b",
+                     "Tools/a/b", "Tools/..", "Tools/-x", ".git", "-x"):
             with self.assertRaises(history.Refused, msg=tool):
                 history.restore(self.root, self.versions()[1], tool)
         with self.assertRaises(history.Refused):
