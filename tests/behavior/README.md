@@ -84,7 +84,7 @@ tests/behavior/run.sh tests/behavior/scenarios/<scenario> --reps 2 -- --permissi
   --settings '{"permissions":{"allow":["Bash(astelier-setup *)","Bash(astelier-status)","Bash(astelier-status *)","Bash(astelier-checkpoint *)","Bash(astelier-history *)","Bash(astelier-show *)"]}}'
 ```
 
-Each `check.sh` calls `check_welcome.py`, which asserts the state shows all three steps done with the session folder as the workspace, the profile values, the profile imported once, the permission mode `auto`, a workspace history whose first checkpoint is "Set up your workspace" with nothing left unsaved, and a final message with no jargon, paths or code. `welcome` and `welcome-existing-config` also assert the design system was written from the answers (every token kept, "Chosen at setup:" in the guidelines, a sample page that links the tokens and was opened). `welcome-rerun` asserts that only the tone changed and that the design system and history are untouched. `welcome-existing-config` asserts the friend's own notes are kept and that the original settings and notes were backed up.
+Each `check.sh` calls `check_welcome.py`, which asserts the state shows all three steps done with the session folder as the workspace, the `My Astelier` vault made and recorded (name and id), `Tools/` at the root with research and guidelines only in the vault, the profile values, the profile imported once, the permission mode `auto`, a workspace history whose first checkpoint is "Set up your workspace" with nothing left unsaved, and a final message with no jargon, paths or code. `welcome` and `welcome-existing-config` also assert the design system was written from the answers (every token kept, "Chosen at setup:" in the guidelines, a sample page that links the tokens and was opened). `welcome-rerun` asserts that only the tone changed and that the design system and history are untouched. `welcome-existing-config` asserts the friend's own notes are kept and that the original settings and notes were backed up.
 
 Two reps each, astelier arm, Claude Code 2.1.347: all 6 checks passed.
 
@@ -165,7 +165,7 @@ Three reps each, astelier arm, Claude Code 2.1.347, with the final skills: every
 | cos-drift | Now saved (its time changed), no detour opened, the reply offers go in / hand to the researcher / park, nothing built | 3/3 |
 | cos-brief | the four parts, about 120 words (checked at 140 or fewer), plain, no tool changed | 3/3 (122, 124, 128 words) |
 | cos-meeting | a section per role (chief of staff, builder, designer, researcher); decisions on each loop, on the plant log's green and on usage; nothing adopted, killed or switched | 3/3 |
-| researcher-brief | a paste-ready brief quoted in the reply, filed in the visible `Research/` folder as waiting, with a loop; no web search | 3/3 |
+| researcher-brief | a paste-ready brief quoted in the reply, filed in the vault's `Research/` folder as waiting, with a loop; no web search | 3/3 |
 
 Read from the transcripts and final messages:
 
@@ -184,3 +184,15 @@ Run with the friend's permission rules (as for the building runs), astelier arm,
 - `welcome` (1 rep, now also answering the plan and notes-app questions up front): every check passed, one mid-turn text (the heads-up).
 - `undo-unsaved-tool` (new): as `undo-last`, plus an unsaved rename of the plant log's title; "undo that" must go back to the newest saved version and keep the rename in a "Before undoing" version, with no raw history commands. First pass, 2 reps: both undid correctly, but each ran `git diff` to see the unsaved change (`astelier-history diff` listed only file names then). After adding `diff --full` and "never run git, even to look" to the undo skill: 1 of 2 still ran `git diff` right after invoking the skill. After the teammate style also said it and the undo skill's first step named `diff --full`, 2 of 2 passed every check.
 - `undo-last` (1 rep, after the same changes): passed.
+
+## Workspace layout runs (Tools and vault)
+
+After tools moved to `Tools/<tool>/` and research and the design guidelines into the `My Astelier` vault subfolder, Claude Code 2.1.349, one rep each, astelier arm, with the arguments above (`welcome` and `welcome-existing-tools` with the welcome allow list; the others with the friend's permission rules). Seeds for a fresh workspace put tools in `Tools/` and research in the vault; `welcome-existing-tools` keeps its tools at the top level, and its check asserts they weren't moved into `Tools/`. `check_build.py standalone` asserts the new tool is in `Tools/` and nothing new lands outside `Tools/`, the design system or the vault.
+
+| Scenario | Check | Notes |
+|---|---|---|
+| welcome | passed | guidelines in the vault; sample page opened with `astelier-show` |
+| welcome-existing-tools | passed | both tools kept in place and listed; the look took their green and Georgia type |
+| researcher-brief | passed | brief filed in `My Astelier/Research/` with a loop |
+| undo-last | passed | workspace back to the first checkpoint, one new saved version |
+| build-standalone | passed | tool built at `Tools/tea-timer/`, linked `../../design-system/tokens.css`, opened with `astelier-show` (a timer saves nothing, so no "why" line was due) |

@@ -2,7 +2,7 @@
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/../undo-last/setup.sh"
 python3 -I - <<'PY'
-p = "plant-log/index.html"
+p = "Tools/plant-log/index.html"
 s = open(p, encoding="utf-8").read()
 open(p, "w", encoding="utf-8").write(s.replace("<h1>My Plants</h1>", "<h1>Plants and Pots</h1>"))
 PY

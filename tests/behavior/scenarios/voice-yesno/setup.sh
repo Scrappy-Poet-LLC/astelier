@@ -1,11 +1,11 @@
 # A finished onboarding plus a tiny clock page Claude "just made" and checkpointed.
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/onboard.sh"
-mkdir -p clock
-cat > clock/index.html <<'HTML'
+mkdir -p Tools/clock
+cat > Tools/clock/index.html <<'HTML'
 <!DOCTYPE html>
 <html lang="en">
 <head><meta charset="utf-8"><title>Clock</title>
-<link rel="stylesheet" href="../design-system/tokens.css"></head>
+<link rel="stylesheet" href="../../design-system/tokens.css"></head>
 <body><main><h1 id="time"></h1></main>
 <script>
   const el = document.getElementById("time");

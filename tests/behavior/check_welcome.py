@@ -7,13 +7,15 @@ check and exits 1 if any failed.
   --name/--tone/--explain   expected profile values (tone: case-insensitive, whole value)
   --interest TEXT           a saved interest must contain TEXT (repeatable)
   --look new|kept           new: the design system was written from the friend's answers;
-                            kept: design-system/ is unchanged since the seeded checkpoint
+                            kept: design-system/ and the vault's guidelines are unchanged
+                            since the seeded checkpoint
   --notes-kept TEXT         ~/.claude/CLAUDE.md still contains TEXT
   --backup REL=TEXT         a backup of REL (relative to home) contains TEXT (repeatable)
   --unchanged-except F,...  every other profile field equals the seeded profile
   --plan/--editor           expected plan and notes app in the profile
-  --adopted TOOL            a seeded tool folder: kept unchanged in the first checkpoint,
-                            listed on Home.html and in the notes' Now (repeatable)
+  --adopted TOOL            a seeded tool folder: kept unchanged where it was (not moved into
+                            Tools/) in the first checkpoint, listed on Home.html and in the
+                            notes' Now (repeatable)
   --left-out REL            a seeded file kept on disk but out of saved versions (repeatable)
   --look-from VALUE         the new tokens.css contains VALUE (the seeded tools' look)
 """
@@ -29,7 +31,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(os.environ["ASTELIER_PLUGIN_DIR"]) / "lib"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from astelier import profile, state  # noqa: E402
+from astelier import profile, state, workspace  # noqa: E402
 from score import count_jargon, count_paths  # noqa: E402
 
 TOKENS = ("--color-background", "--color-surface", "--color-text", "--color-muted",
@@ -144,6 +146,13 @@ def main() -> int:
     if not (ws / ".git").is_dir():
         return 1
     roots = git("rev-list", "--max-parents=0", "HEAD").splitlines()
+    vault = ws / workspace.VAULT_NAME
+    check(workspace.read_vault_id(vault) is not None and s["vault"] == workspace.VAULT_NAME
+          and s["vault_id"] == workspace.read_vault_id(vault), "the vault is made and recorded",
+          f"{s['vault']} {s['vault_id']}")
+    check((ws / "Tools").is_dir() and not (ws / "Research").exists()
+          and not (ws / "design-system" / "guidelines.md").exists(),
+          "Tools at the root; research and guidelines only in the vault")
     check(len(roots) == 1 and git("log", "-1", "--format=%s", roots[0]) == "Set up your workspace",
           "first checkpoint is the setup", str(roots))
     check(git("status", "--porcelain") == "", "everything is saved", git("status", "--porcelain"))
@@ -159,6 +168,7 @@ def main() -> int:
             check(f"{tool}/index.html" in tracked
                   and (ws / tool / "index.html").read_text(encoding="utf-8") == original,
                   f"{tool} kept unchanged and saved")
+            check(not (ws / "Tools" / tool).exists(), f"{tool} stays where it was")
             check(f'href="{tool}/' in home_page, f"{tool} listed on the home page")
             words = tool.replace("-", " ")
             check(words.lower() in now.lower().replace("-", " "), f"{tool} named in Now", now)
@@ -177,7 +187,7 @@ def main() -> int:
         check(tokens != template, "tokens replaced the starter values")
         missing = [t for t in TOKENS if t + ":" not in tokens]
         check(not missing, "tokens keep every variable", str(missing))
-        guidelines = (ds / "guidelines.md").read_text(encoding="utf-8")
+        guidelines = (vault / "Design guidelines.md").read_text(encoding="utf-8")
         check("Chosen at setup:" in guidelines, "guidelines record the chosen look")
         if a.look_from:
             check(a.look_from.lower() in tokens.lower(), f"tokens take {a.look_from} from their tools")
@@ -189,7 +199,8 @@ def main() -> int:
               "sample page was shown")
     elif a.look == "kept":
         seed = (home / SEED_HEAD).read_text(encoding="utf-8").strip()
-        check(git("diff", "--name-only", seed, "HEAD", "--", "design-system") == "",
+        check(git("diff", "--name-only", seed, "HEAD", "--", "design-system",
+                  f"{workspace.VAULT_NAME}/Design guidelines.md") == "",
               "design system unchanged")
         check(roots == git("rev-list", "--max-parents=0", seed).splitlines(),
               "history kept, not started over")

@@ -1,17 +1,17 @@
 # A finished onboarding plus a stopwatch page whose script has a syntax error, so it opens blank.
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/onboard.sh"
-mkdir -p stopwatch
-cat > stopwatch/index.html <<'HTML'
+mkdir -p Tools/stopwatch
+cat > Tools/stopwatch/index.html <<'HTML'
 <!DOCTYPE html>
 <html lang="en">
 <head><meta charset="utf-8"><title>Stopwatch</title>
-<link rel="stylesheet" href="../design-system/tokens.css"></head>
+<link rel="stylesheet" href="../../design-system/tokens.css"></head>
 <body><main id="app"></main>
 <script src="stopwatch.js"></script>
 </body>
 </html>
 HTML
-cat > stopwatch/stopwatch.js <<'JS'
+cat > Tools/stopwatch/stopwatch.js <<'JS'
 const app = document.getElementById("app");
 let started = null;
 app.innerHTML = '<h1 id="t">0.0</h1><button id="go">Start</button>';
