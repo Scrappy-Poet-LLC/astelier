@@ -118,12 +118,13 @@ def follow_rename(folder: Path) -> bool:
 
 def follow_vault(root: Path) -> bool:
     """Re-point the recorded vault folder name when the vault was renamed in Obsidian:
-    the workspace's subfolder holding the recorded vault id has another name now. True
-    when the record was updated."""
+    the recorded folder no longer holds the recorded vault id, and exactly one other
+    subfolder does. When several do (a copy), the record is kept. True when the record
+    was updated."""
     current = read()
     if not current["vault_id"]:
         return False
-    found = workspace.find_vault(Path(root), current["vault_id"])
+    found = workspace.find_vault(Path(root), current["vault_id"], current["vault"] or None)
     if found is None or found.name == current["vault"]:
         return False
     current["vault"] = found.name

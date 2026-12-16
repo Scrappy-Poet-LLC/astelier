@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -212,13 +213,38 @@ class RenameTest(unittest.TestCase):
         self.assertEqual(r.stdout, "Astelier setup: done. Workspace: My Astelier. Vault: Studio Notes.\n")
         self.assertEqual(state.read()["vault"], "Studio\nNotes")
         self.assertEqual(state.read()["vault_id"], vault_id)
-        # A copy of the vault under another name, or one with another id, isn't followed.
+        # Another id is never followed.
         (self.old / "Studio\nNotes").rename(self.old / "Gone")
         other = self.old / "Other" / ".obsidian"
         other.mkdir(parents=True)
         (other / "astelier-vault.json").write_text(json.dumps({"id": "0" * 32}))
         self.cli(cwd=str(self.old))
         self.assertEqual(state.read()["vault"], "Gone")
+
+    def test_the_recorded_vault_wins_over_a_copy(self):
+        vault = self.old / "My Astelier"
+        # A same-id copy that sorts before the vault.
+        shutil.copytree(vault, self.old / "Archive")
+        self.assertEqual(self.cli(cwd=str(self.old)).stdout,
+                         "Astelier setup: done. Workspace: My Astelier. Vault: My Astelier.\n")
+        self.assertEqual(state.read()["vault"], "My Astelier")
+        from astelier import workspace
+        self.assertEqual(workspace.find_vault(self.old, state.read()["vault_id"], "My Astelier"),
+                         vault)
+
+    def test_an_ambiguous_rename_keeps_the_record(self):
+        vault = self.old / "My Astelier"
+        shutil.copytree(vault, self.old / "Archive")
+        vault.rename(self.old / "Studio")
+        before = state.read()
+        self.cli(cwd=str(self.old))
+        self.assertEqual(state.read(), before)
+        from astelier import workspace
+        self.assertIsNone(workspace.find_vault(self.old, before["vault_id"], before["vault"]))
+        # Once only one copy is left, the rename is followed.
+        shutil.rmtree(self.old / "Archive")
+        self.cli(cwd=str(self.old))
+        self.assertEqual(state.read()["vault"], "Studio")
 
     def test_a_linked_session_folder_not_adopted(self):
         moved = self.home / "Moved"

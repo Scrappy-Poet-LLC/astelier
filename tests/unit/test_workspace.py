@@ -212,6 +212,19 @@ class WorkspaceTest(unittest.TestCase):
         self.assertTrue((self.root / "Studio" / "Design guidelines.md").is_file())
         self.assertEqual(workspace.read_vault_id(self.root / "Studio"), vault_id)
 
+    def test_rerun_with_a_copied_vault_makes_no_new_vault(self):
+        workspace.init(self.root, "Ana")
+        vault = self.root / "My Astelier"
+        shutil.copytree(vault, self.root / "Archive")
+        vault.rename(self.root / "Studio")
+        self.assertIsNone(workspace.find_vault(self.root))
+        self.assertEqual(workspace.find_vault(self.root, None, "Studio"), self.root / "Studio")
+        workspace.init(self.root, "Ana", "Studio")
+        self.assertFalse((self.root / "My Astelier").exists())
+        self.assertEqual(sorted(p.name for p in workspace.vaults(self.root)), ["Archive", "Studio"])
+        for bad in ("..", "Studio/../Archive", ""):
+            self.assertIsNone(workspace.find_vault(self.root, None, bad), bad)
+
     def test_a_linked_or_unreadable_vault_id_is_not_a_vault(self):
         workspace.init(self.root, "Ana")
         vault = self.root / "My Astelier"
@@ -471,7 +484,7 @@ class WorkspaceTest(unittest.TestCase):
         ignore = (self.root / ".gitignore").read_text().splitlines()
         for line in ("node_modules/", "**/data/", "**/secrets.txt", "**/.env", "**/*.key",
                      "**/*.pem", ".DS_Store", ".claude/settings.local.json",
-                     "*/.obsidian/workspace*.json", "*/.obsidian/cache"):
+                     "**/.obsidian/workspace*.json", "**/.obsidian/cache"):
             self.assertIn(line, ignore)
         self.assertEqual(ignore[0], "secret-notes/")
 

@@ -98,9 +98,9 @@ VAULT_LAYOUT = [
 _VAULT_WRITTEN = (".obsidian", "Research", VAULT_ID, *(dest for dest, _ in VAULT_LAYOUT))
 
 # Obsidian's own settings are saved with everything else, except the files it rewrites on
-# every click; these lines, matching the vault under any name, are in the gitignore
-# template and added to an adopted folder's own .gitignore.
-OBSIDIAN_VOLATILE = ("*/.obsidian/workspace*.json", "*/.obsidian/cache")
+# every click; these lines, matching any vault at any depth, are in the gitignore
+# template and merged into the workspace's .gitignore on every setup run.
+OBSIDIAN_VOLATILE = ("**/.obsidian/workspace*.json", "**/.obsidian/cache")
 
 
 def _read_id_text(text: str) -> str | None:
@@ -139,11 +139,19 @@ def vaults(root: Path, vault_id: str | None = None) -> list[Path]:
     return found
 
 
-def find_vault(root: Path, vault_id: str | None = None) -> Path | None:
-    """The vault folder: the first immediate subfolder holding `vault_id` (any vault id
-    when None), or None."""
+def find_vault(root: Path, vault_id: str | None = None,
+               recorded: str | None = None) -> Path | None:
+    """The vault folder, or None. The `recorded` name wins while that folder still holds
+    `vault_id` (any vault id when None). Otherwise it's the one immediate subfolder that
+    holds it; when several do (a copy of the vault), none is picked, so a copy is never
+    taken for the vault."""
+    if recorded and "/" not in recorded and recorded not in (".", ".."):
+        candidate = Path(root) / recorded
+        ident = read_vault_id(candidate) if candidate.is_dir() else None
+        if ident and (vault_id is None or ident == vault_id):
+            return candidate
     found = vaults(root, vault_id)
-    return found[0] if found else None
+    return found[0] if len(found) == 1 else None
 
 
 UNSAFE_CONFIG_MESSAGE = ("Saving a version was stopped because something in your workspace's "
@@ -290,17 +298,18 @@ def _leave_out_bulk(root: Path) -> list[str]:
     return found
 
 
-def init(root: Path, friend_name: str) -> list[str]:
+def init(root: Path, friend_name: str, vault_name: str | None = None) -> list[str]:
     """Create the workspace layout and its first checkpoint; safe to run again.
 
     The folder may already hold the friend's own files, and its own history: they're
-    kept where they are. The vault is the subfolder holding a vault id, whatever it's
-    called now, or a new `My Astelier`. Until the pack's first save exists, every line of
-    the template .gitignore (secrets, data folders, Obsidian's volatile files) is merged
-    into the folder's own .gitignore and its large files and bulk media are added, before
-    anything is saved. Returns those paths (empty on a rerun). Starter files that already
-    exist are never replaced, and a checkpoint is made only when something was added or no
-    checkpoint exists yet (an interrupted run).
+    kept where they are. The vault is `vault_name` (the recorded one) while it holds a
+    vault id, else the one subfolder holding a vault id, whatever it's called now, else a
+    new `My Astelier`. On every run, every line of the template .gitignore (secrets, data
+    folders, Obsidian's volatile files) is merged into the folder's .gitignore. Until the
+    pack's first save exists, the folder's large files and bulk media are also added to
+    it, before anything is saved. Returns those paths (empty on a rerun). Starter files
+    that already exist are never replaced, and a checkpoint is made only when something
+    was added or no checkpoint exists yet (an interrupted run).
 
     Raises UnsafeGitConfig, changing nothing, when an existing repository's config
     holds a setting outside the known-safe set, and LinkedPath, changing nothing,
@@ -308,7 +317,10 @@ def init(root: Path, friend_name: str) -> list[str]:
     """
     root = Path(root)
     root.mkdir(parents=True, exist_ok=True)
-    vault = find_vault(root) or root / VAULT_NAME
+    existing = vaults(root)
+    # With several vaults and none of them the recorded one, starter files go into the
+    # first: setup never makes another vault next to existing ones.
+    vault = find_vault(root, None, vault_name) or (existing[0] if existing else root / VAULT_NAME)
     _refuse_links(root, vault.name)
     if (root / ".git").exists():
         _check_config(root)

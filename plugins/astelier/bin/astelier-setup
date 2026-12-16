@@ -162,8 +162,9 @@ def _workspace(args) -> int:
     if root is None:
         return 2
     p = profile.read()
+    recorded = state.read()
     try:
-        left_out = workspace.init(root, (p.name if p else "") or "Me")
+        left_out = workspace.init(root, (p.name if p else "") or "Me", recorded["vault"] or None)
     except workspace.UnsafeGitConfig:
         print(workspace.UNSAFE_CONFIG_MESSAGE)
         return 2
@@ -173,8 +174,10 @@ def _workspace(args) -> int:
     except (OSError, subprocess.CalledProcessError):
         print("Your workspace couldn't be set up.")
         return 1
-    # On a rerun the recorded vault is kept, even when a copy of it sits next to it.
-    vault = workspace.find_vault(root, state.read()["vault_id"] or None) or workspace.find_vault(root)
+    # The recorded vault while it still holds its id; otherwise the one folder holding a
+    # vault id. With several and no record, none is recorded rather than a guess.
+    vault = workspace.find_vault(root, recorded["vault_id"] or None, recorded["vault"] or None) \
+        or workspace.find_vault(root)
     vault_id = workspace.read_vault_id(vault) if vault else None
     if not _record("workspace", str(root), workspace.read_id(root) or "",
                    vault.name if vault else "", vault_id or ""):

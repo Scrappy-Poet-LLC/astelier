@@ -29,7 +29,8 @@ def main(argv=None) -> int:
         return 2
     try:
         saved = profile.read()
-        vault = workspace.find_vault(root, state.read()["vault_id"] or None)
+        recorded = state.read()
+        vault = workspace.find_vault(root, recorded["vault_id"] or None, recorded["vault"] or None)
         show.show(root, Path(args[0]), edit=edit, text_app=saved.editor if saved else "",
                   vault=vault)
     except show.Refused as e:
