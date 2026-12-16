@@ -27,33 +27,43 @@ For the person setting up the friend's Mac, not for the friend. Do the steps in 
 - In the friend's Claude account, open **Settings > Usage**.
 - In **Usage credits**, turn the toggle off, so nothing is billed beyond the plan.
 
-## 4. Add the marketplace and install the plugin
+## 4. Install the plugin from Terminal
 
-In a Code tab session (any folder), type:
+The Code tab doesn't take `/plugin`, and its plugin manager may install through the Claude account, which rejects the pack's helper commands. Install on the Mac from Terminal instead:
+
+1. Install Claude Code for the command line (https://code.claude.com/docs/en/setup.md).
+2. Run:
+
+   ```
+   claude plugin marketplace add Scrappy-Poet-LLC/astelier
+   claude plugin install astelier@astelier-marketplace
+   ```
+
+   Choose your user account as the scope if asked. The desktop app reads the same plugins.
+
+Don't use the Code tab's **+ > Add plugins** route for this pack: it may install the account's copy (`astelier@synced`), which can't run the pack's helpers.
+
+**Updates:** desktop sessions don't update plugins on their own. `/welcome` sets `FORCE_AUTOUPDATE_PLUGINS=1` in the friend's settings to ask Claude Code to update anyway; that's untested in the desktop app, and the runbook checks it a day after install (check 8). Until it's confirmed, update from Terminal, then start a new session:
 
 ```
-/plugin marketplace add Scrappy-Poet-LLC/astelier
-/plugin install astelier@astelier-marketplace
+claude plugin marketplace update astelier-marketplace
+claude plugin update astelier@astelier-marketplace
 ```
-
-Choose your user account as the scope if asked.
-
-- If the Code tab doesn't take `/plugin`, use its plugin manager instead: click **+** next to the prompt box, then **Add plugins** (or **Plugins > Browse plugins**), add the marketplace `Scrappy-Poet-LLC/astelier`, and install `astelier` for your user account.
-- If neither works, use Terminal: install Claude Code (https://code.claude.com/docs/en/setup.md), then run `claude plugin marketplace add Scrappy-Poet-LLC/astelier` and `claude plugin install astelier@astelier-marketplace`. The desktop app reads the same plugins.
-
-**Automatic updates:** third-party marketplaces don't update on their own unless turned on. `/welcome` turns them on for this marketplace when it writes the friend's settings. After step 6, check that the marketplace shows auto-update on (`/plugin` > **Marketplaces**, or the plugin manager); if it doesn't, turn it on there.
 
 ## 5. Pick the workspace folder, with the friend
 
-- Together, create a new folder for all their tools named `My Astelier` in their home folder (`~/My Astelier`; in Finder: **Go > Home**, then **File > New Folder**). It must be outside Desktop, Documents and anything else iCloud syncs. The workspace doubles as an Obsidian vault, and Obsidian names a vault after its folder. If they already keep their tools in a folder outside iCloud, use that one instead: `/welcome` adopts it, keeps everything in it, and the vault keeps that folder's name.
-- In the Code tab, click the project folder control next to the environment selector and choose that folder. Every session from now on opens at this folder.
+- Together, create a new folder for all their tools, named whatever they like, outside Desktop, Documents and anything else iCloud syncs (for example in their home folder: in Finder, **Go > Home**, then **File > New Folder**). If they already keep their tools in a folder outside iCloud, use that one instead: `/welcome` adopts it and keeps everything in it where it is.
+- Setup makes the layout inside it: new tools go in a `Tools` folder, and a subfolder named `My Astelier` becomes their Obsidian vault, holding their research and design guidelines. Tool source is never inside the vault.
+- In the Code tab, click the project folder control next to the environment selector and choose the workspace folder (not `My Astelier`). Every session from now on opens at this folder.
 - Nothing in this folder is backed up off the Mac until it's pushed somewhere. That's an accepted cost of keeping it out of iCloud.
 - Once `/welcome` has set the workspace up, the pack won't use any other folder. To move it later, follow "Moving the workspace later" in `docs/install-session-runbook.md`.
 
 ## 6. The friend types `/welcome`
 
-Start a new Code tab session at the workspace folder. Before the friend types anything, choose **Auto** in the mode picker next to the prompt box: the setup turns Auto on for later sessions, but this first session starts in whatever mode the app opened with, and in another mode every file the setup writes would ask for permission. Then the friend types `/welcome` and answers the questions. Before it asks anything, Claude says the friend will be asked to let it set things up; they press **Allow**. In a session where the start-up check didn't run, a single permission prompt for the status helper may come first; press **Allow** on that too. Then carry on with `docs/install-session-runbook.md`.
+Start a new Code tab session at the workspace folder. Before the friend types anything, choose **Auto** in the mode control next to the prompt box: the setup turns Auto on for later sessions, but this first session starts in whatever mode the app opened with, and in another mode every file the setup writes would ask for permission. Then the friend types `/welcome` and answers the questions; if bare `/welcome` doesn't start the setup, pick `/astelier:welcome` from the `/` menu instead. Before it asks anything, Claude says the friend will be asked to let it set things up; they press **Allow**. In a session where the start-up check didn't run, a single permission prompt for the status helper may come first; press **Allow** on that too. Then carry on with `docs/install-session-runbook.md`.
 
-## 7. Open the workspace in Obsidian (if they use it)
+Also check that the pack's helpers are on the session's command path: ask Claude to run `command -v astelier-status`. It prints a path under `~/.claude/plugins/cache/`. If it prints nothing, the plugin was installed some other way: reinstall it from Terminal (step 4).
 
-If the friend uses Obsidian for notes, open Obsidian, choose **Open folder as vault** and pick the workspace folder (`~/My Astelier`). There's no way to add a vault from outside Obsidian, and the pack doesn't touch Obsidian's own app files. `/welcome` mentions this at most in its last line and never waits for it.
+## 7. Open the vault in Obsidian (if they use it)
+
+If the friend uses Obsidian for notes, open Obsidian, choose **Open folder as vault** and pick the `My Astelier` folder inside the workspace (not the workspace itself). There's no way to add a vault from outside Obsidian. Renaming the vault in Obsidian later renames only that subfolder, and the pack follows it. `/welcome` mentions this at most in its last line and never waits for it.

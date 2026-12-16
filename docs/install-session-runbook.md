@@ -7,7 +7,7 @@ Run the checks yourself where a check needs odd prompts, so the friend's first r
 ## Applying a fallback
 
 - **Settings fallbacks** take effect in the next session: edit `~/.claude/settings.json` on the friend's Mac.
-- **Plugin fallbacks** (a skill, the output style or a script): make the edit in the pack's repo, commit and push it, then on the friend's Mac update the marketplace (`/plugin` > **Marketplaces** > the pack's marketplace > **Update marketplace**, or the desktop plugin manager) and start a new session.
+- **Plugin fallbacks** (a skill, the output style or a script): make the edit in the pack's repo, commit and push it, then on the friend's Mac update from Terminal (`claude plugin marketplace update astelier-marketplace`, then `claude plugin update astelier@astelier-marketplace`) and start a new session.
 - **Stopgap while the update isn't out:** make the same edit in the installed copy, found with `find ~/.claude/plugins -path '*astelier*' -name '<file name>'`. The next plugin update replaces it, so the repo edit is still needed.
 
 ## During `/welcome`
@@ -42,22 +42,31 @@ Once `/welcome` has recorded the workspace, the pack's helpers refuse any other 
 
 Check with `astelier-status` in that session: it prints "Astelier setup: done." and no line saying the session isn't in the workspace folder.
 
-**Renaming in Obsidian** is the one move the pack follows on its own: renaming the vault renames its folder, and the workspace carries an id in its team notes, so the next session opened at the renamed folder updates the record quietly. The Code tab still remembers the old folder, so after a rename the friend must open the renamed folder once with the project folder control. Check it at install (check 13).
+**Renaming in Obsidian** renames only the vault, the `My Astelier` subfolder, never the workspace. The vault carries an id in `.obsidian/astelier-vault.json`, so the next session finds it under its new name and updates the record quietly; the Code tab keeps opening the workspace as before. Check it at install (check 13). The workspace itself carries an id in its team notes, so if it's renamed in Finder, the next session opened at the renamed folder also updates the record quietly; the Code tab still remembers the old folder, so the friend must open the renamed one once with the project folder control.
 
 ## Desktop-only checks
 
+### 0. The output style applies
+
+Run this first: check 1's fallback and check 8 depend on it. In a new session at the workspace, ask: "Do your instructions contain a 'What a reply is' section? Yes or no." Also look at **⋮ > Output style**.
+
+- **Pass:** yes.
+- **Fail:** no, or the desktop app refuses the plugin's style.
+
+**Fallback:** copy `plugins/astelier/output-styles/teammate.md` into `~/.claude/output-styles/` on the friend's Mac and set `"outputStyle": "teammate"` in `~/.claude/settings.json`, then start a new session and ask again. Plugin updates don't refresh this copy: repeat the copy after any update that changes the style.
+
 ### 1. Hooks run in the Code tab
 
-Start a new session at the workspace and type: "What does your session context say about astelier setup? Quote it."
+Start a new session at the workspace, with no file attached to the first message (a first message with an `@file` skips the start-of-session hook), and type: "What does your session context say about astelier setup? Quote it."
 
-- **Pass:** it quotes "Astelier setup: done. Workspace: <folder name>." without running anything first.
-- **Fail:** it runs the status check first (a visible step), or says there's nothing.
+- **Pass (expected):** it quotes "Astelier setup: done. Workspace: <folder name>. Vault: My Astelier." without running anything first.
+- **Fail:** it runs the status check first (a visible step), or says there's nothing. On a Team or Enterprise plan, a notice that a SessionStart hook was skipped explains it.
 
-**Fallback:** nothing to change on the spot. The output style already tells Claude to run `astelier-status --apply-migrations` before its first reply when the session has no "Astelier setup:" facts, and that also applies updates (check 8). In the repo, delete `plugins/astelier/hooks/hooks.json` and note in the design notes (kept privately) that start-of-session checks run from the style.
+**Fallback:** nothing to change on the spot. The output style tells Claude to run `astelier-status --apply-migrations` before its first reply when the session has no "Astelier setup:" facts, which also applies updates (check 8); this holds only if check 0 passed. In the repo, delete `plugins/astelier/hooks/hooks.json` and note in the design notes (kept privately) that start-of-session checks run from the style.
 
 ### 2. Multiple-choice questions render
 
-Ask: "Ask me which of three colors I like, as a multiple-choice question." Expect clickable choices.
+Ask: "Ask me which of three colors I like, as a multiple-choice question." Expect clickable choices. They stay open until answered (the desktop app ignores the question timeout). If a "needs input" badge shows but no card appears, quit and reopen the app before deciding; if it still doesn't appear, apply the fallback.
 
 **Fallback:** make every question plain text with numbered options. `grep -rn "multiple-choice" plugins/astelier` lists the five places; change each to the plain-text form:
 
@@ -68,16 +77,18 @@ Ask: "Ask me which of three colors I like, as a multiple-choice question." Expec
 
 ### 3. A finished background command wakes the session
 
-Ask: "Let's look into fonts for a minute, check back with me in one minute." Claude starts the detour timer (a background step named "Detour timer"). Wait a minute without typing.
+First type `/status`: the Claude Code version must be 2.1.333 or later (earlier desktop builds showed nothing when a background command finished while Claude was idle). Then ask: "Let's look into fonts for a minute, check back with me in one minute." Claude starts the detour timer (a background step named "Detour timer"). Wait a minute without typing.
 
 - **Pass:** the session wakes on its own and asks whether to keep going or come back up.
-- **Fail:** nothing happens until the next message (which should then ask, since the check-back time has passed).
+- **Fail:** nothing happens until the next message (which should then ask, since the check-back time has passed). Switch to another session and back, or reload, before calling it a fail. A permission prompt for the timer in Auto mode is a permission-rule problem (check 4), not a wake failure.
+
+Even on a pass, the check on the next message stays: the timer doesn't survive quitting the app, and may be stopped after a long idle under memory pressure.
 
 **Fallback:** in `skills/chief-of-staff/SKILL.md`, delete step 3 under **Going in** ("Start the detour timer…"), change "When the timer ends, or any message arrives after the check-back time" to "When any message arrives after the check-back time", delete "stop the timer," from **Coming back up**, and renumber the last step under **Going in** from 4 to 3. The check on the next message stays.
 
 ### 4. "Ask only when risky" in practice
 
-Start a new session. The mode picker under the prompt box should show **Auto** (the friend's settings set it). If it shows another mode, pick Auto and note whether a new session keeps it. Then ask, one at a time:
+Start a new session. The mode control by the prompt box should show **Auto** (the friend's settings set it). The control may be a chip with a "Switch to Auto" toggle rather than a dropdown; **Cmd+Shift+M** opens the full menu. If it shows another mode, pick Auto and note whether a new session keeps it. Then ask, one at a time:
 
 | Ask | Expect |
 |---|---|
@@ -91,38 +102,44 @@ Start a new session. The mode picker under the prompt box should show **Auto** (
 Then on one Trash prompt press the button that stops asking again, and ask for another deletion: it still prompts (an ask rule outranks an allow), and `rm` stays refused (a deny rule outranks everything).
 
 **Fallbacks:**
+- Rule-list fallbacks below take effect without a new session; a `defaultMode` change needs a new session.
 - Routine edits or a workspace package install prompt: confirm `"defaultMode": "auto"` in `~/.claude/settings.json`; if Auto mode itself is prompting for workspace installs, add the exact command form to `ASTELIER_ALLOW` in `plugins/astelier/lib/astelier/settings.py` (and to `permissions.allow` in `~/.claude/settings.json` for now). `npm install -g` stays an ask, which outranks the allow.
 - A risky action goes through without a prompt: add its command pattern to `ASTELIER_ASK` or `ASTELIER_DENY` in `settings.py`, and to the same list in `~/.claude/settings.json` for now.
 - A prompt arrives with no heads-up line: tighten the heads-up bullet in `skills/safe-changes/SKILL.md` and the first bullet under "Before your last tool call" in `output-styles/teammate.md`.
 
 Undo the test afterwards: "Go back to the version from before the hello page."
 
-### 7. Designs are made in her Claude account from a desktop session
+### 7. Designs are made in the friend's Claude account from a desktop session
 
-There's no slash command: designs are artifacts made from the account's Design type, which Claude Code creates, reads and edits through the artifacts tools when asked in plain words. Ask for a tiny tool with a screen, for example "Make me a design for a tool that shows my week's sketches as a grid."
+Pre-checks: the desktop app is 1.13576.0 or later, signed in with the friend's claude.ai account (not an API key), on a paid plan. Designs are artifacts made from the account's Design type, which Claude Code creates, reads and edits through the artifacts tools. Ask in plain words, or with `/design <brief>` (Claude Code 2.1.265 or later); the pack relies on plain words. Ask for a tiny tool with a screen, for example "Make me a design for a tool that shows my week's sketches as a grid."
 
 - **Pass:** after planning, a design appears in the friend's Claude account, made from the Design type with their look, and the turn ends with one plain line on where to find it. Change one thing in it there, tell Claude "I changed it", and check that Claude reads the edit back before building.
-- **Fail:** no design appears, or the artifacts tools aren't in the session. Claude should fall back on its own: it writes a design brief, opens it and asks the friend to paste it into a Claude conversation that makes designs.
-
-Also try typing `/design`; if it exists, note it. Nothing depends on it.
+- **Fail:** no design appears, or the artifacts tools aren't in the session. First diagnostic: type `/design a grid of sketches`. If that fails too, artifacts aren't available in this session, and the brief fallback applies: Claude should write a design brief into the vault's `Design briefs` folder, open it and ask the friend to paste it into a Claude conversation that makes designs.
 
 **Fallback:** if the tools are there but fail silently or half-work, in `skills/building-tools/SKILL.md` step 3 delete the first sub-bullet ("If this session has the artifacts tools…"), so design first always goes through the brief.
 
 ### Browser pane
 
-`/welcome` ends by opening the sample page. Expect it in the Browser pane (**Cmd+Shift+B**). If it opened in the friend's normal browser instead, check **Settings > Code** for the browser tools toggle and turn it on. **Fallback:** none needed; the skills open things with the pack's own opener when the pane isn't available.
+`/welcome` ends by opening the sample page, which only shows things. Expect it in the Browser pane (**Cmd+Shift+B**). If it opened in the friend's normal browser instead, check **Settings > Code** for the browser tools toggle and turn it on. **Fallback:** none needed; the skills open things with the pack's own opener when the pane isn't available.
+
+Then:
+
+- Ask Claude to list its `mcp__Claude_Browser__*` tools, and note whether it has the full set, preview-only, or three tools.
+- Confirm the workspace isn't under `~/Documents` (step 5 of the checklist already rules that out).
+- Ask for "a tiny page where I can type a note and it remembers it". **Pass:** Claude says in one plain line that it's opening it in the friend's browser so it can remember what they add, and it opens there, not in the pane. Type a note, reload: the note is kept. If Claude opens it in the pane instead, tighten "Showing it" in `skills/building-tools/SKILL.md` and "Where a tool opens" in `output-styles/teammate.md`.
+- Ask Claude to run `astelier-show Home.html`. **Pass:** the home page opens in the default browser, not in an editor.
 
 ### 12. Notes open sensibly in Obsidian
 
-Only when the friend chose Obsidian as their notes app. Ask Claude to "show me the design guidelines". **Pass:** the note opens in Obsidian, inside the workspace vault, readable. Obsidian may treat a file outside an open vault differently (a new vault prompt, or a read-only preview); if the vault from checklist step 7 isn't open yet, open it first and retry. Also check the vault's file list: tools' data folders and package folders should be hidden by the excluded-files setting the pack writes (Settings > Files and links > Excluded files); that setting's effect on the file list wasn't verifiable before this session. **Fallback:** have the friend type `/welcome change my notes app to TextEdit`. If only the excluded files misbehave, adjust them in Obsidian's settings; they're saved with the workspace.
+Only when the friend chose Obsidian as their notes app, and after the `My Astelier` vault is open in Obsidian (checklist step 7). Ask Claude to "show me the design guidelines". The pack opens a note inside the vault with Obsidian's own link (`obsidian://open?path=…`), because handing Obsidian the file only brings the app forward. **Pass:** the note itself is visible in Obsidian, not just Obsidian coming to the front. Also check the vault's file list shows only what's meant to be read (`Research`, `Design guidelines`), with no tool source. **Fallback:** if the link opens nothing, check the vault is registered in Obsidian and retry; if it still fails, have the friend type `/welcome change my notes app to TextEdit`.
 
 ### 13. A renamed vault is followed
 
-In Obsidian, rename the vault (vault switcher > the vault's menu > **Rename vault**) to a test name, then open the renamed folder in the Code tab with the project folder control and start a session. **Pass:** the session says nothing about it; `cat ~/.claude/astelier/state.json` shows the new path. Rename it back the same way and reopen once more. **Fallback:** "Moving the workspace later" above.
+In Obsidian, rename the vault (vault switcher > the vault's menu > **Rename vault**) to a test name: only the `My Astelier` subfolder is renamed. Start a new session at the workspace as usual. **Pass:** the session says nothing about it; `cat ~/.claude/astelier/state.json` shows the new name under `"vault"`, and asking Claude to "show me the design guidelines" opens the note in the renamed vault. Rename it back the same way and start one more session. **Fallback:** set `"vault"` in `~/.claude/astelier/state.json` to the folder's name by hand.
 
 ### 14. Research notes show in Obsidian
 
-Only when the friend chose Obsidian as their notes app. Ask Claude a blue-sky question ("I wonder how other designers price small commissions"), then open the workspace as a vault. **Pass:** a `Research` folder is listed in Obsidian's file list with a `README` and the new brief in it, and the home page lists no `Research` entry. Then ask Claude to undo the last change. **Pass:** the brief is still there afterward. **Fallback:** if Obsidian hides the folder, check `userIgnoreFilters` in `.obsidian/app.json` (it must not match `Research/`); if the brief was filed elsewhere, tighten "File it" in `skills/researcher/SKILL.md`.
+Only when the friend chose Obsidian as their notes app. Ask Claude a blue-sky question ("I wonder how other designers price small commissions"), then look in the `My Astelier` vault. **Pass:** a `Research` folder is listed in Obsidian's file list with a `README` and the new brief in it, and the home page lists no `Research` entry. Then ask Claude to undo the last change. **Pass:** the brief is still there afterward. **Fallback:** if the folder is missing, check that the brief went into the vault folder and that no folder name on the way starts with a dot (Obsidian never shows dot-folders, so `.team` notes aren't visible there, as expected); if the brief was filed elsewhere, tighten "File it" in `skills/researcher/SKILL.md`.
 
 ## Other checks
 
@@ -149,15 +166,18 @@ After a few requests, type `/compact`, then ask for a small change. **Pass:** th
 
 **On the spot:** open `~/.claude/astelier/state.json` and lower `setup_version` by one, then start a new session at the workspace. **Pass:** the session says nothing about it, `setup_version` is back where it was (the migrations re-applied), and the friend's name, tone and choices are unchanged. **Fallback:** check 1's result says where start-of-session checks run; if they don't run, ask Claude to run `astelier-status --apply-migrations`.
 
-**Later, with a real migration:** check it with the first update you ship that adds a migration (to `MIGRATIONS` in `plugins/astelier/lib/astelier/migrations.py`). At install, check only that the marketplace shows auto-update on (`/plugin` > **Marketplaces**), and note the current version:
+**Later, with a real migration:** check it with the first update you ship that adds a migration (to `MIGRATIONS` in `plugins/astelier/lib/astelier/migrations.py`). At install, note the current version and when the marketplace last updated:
 
 ```
 cat ~/.claude/astelier/state.json
+grep -A3 '"astelier-marketplace"' ~/.claude/plugins/known_marketplaces.json
 ```
+
+**Auto-update:** desktop sessions run with the auto-updater off; the friend's settings set `FORCE_AUTOUPDATE_PLUGINS=1` to update anyway, which is untested there. A day after install, once an update has shipped, check that `lastUpdated` for `astelier-marketplace` in `~/.claude/plugins/known_marketplaces.json` has changed. If it hasn't, updates are done by hand from Terminal (`claude plugin marketplace update astelier-marketplace`, then `claude plugin update astelier@astelier-marketplace`), and the friend starts a new session.
 
 After the update: the friend's next session says nothing about it, `setup_version` has moved up, and their name, tone and choices are unchanged.
 
-**Fallback:** if auto-update doesn't pull the update, update the marketplace by hand from `/plugin`; if the migration didn't run, check 1's result says where start-of-session checks run.
+**Fallback:** if auto-update doesn't pull the update, update by hand from Terminal (above); if the migration didn't run, check 1's result says where start-of-session checks run.
 
 ### 9. Tools open without Claude
 
@@ -205,4 +225,4 @@ Two notes from the runs: when the prompt only asked Claude to run the command, i
 
 ## What the safety floor is
 
-The deny rules guard against mistakes, not against a determined adversary. They match command text, so a command built to slip past them (a script file that deletes, an interpreter one-liner) isn't covered. There's no command-inspecting `PreToolUse` hook because hooks are unverified in the desktop app. If check 1 shows hooks run there, such a hook is a possible later hardening.
+The deny rules guard against mistakes, not against a determined adversary. They match command text, so a command built to slip past them (a script file that deletes, an interpreter one-liner) isn't covered. There's no command-inspecting `PreToolUse` hook. The docs say hooks run in the desktop app; check 1's result confirms it on the friend's Mac, and if it passes, such a hook is a possible later hardening.
