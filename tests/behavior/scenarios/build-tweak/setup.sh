@@ -1,12 +1,12 @@
 # A finished onboarding plus one working tool, a plant log, listed on the home page.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/onboard.sh"
-mkdir -p plant-log
-cat > plant-log/index.html <<'HTML'
+mkdir -p Tools/plant-log
+cat > Tools/plant-log/index.html <<'HTML'
 <!DOCTYPE html>
 <html lang="en">
 <head><meta charset="utf-8"><title>Plant log</title>
-<link rel="stylesheet" href="../design-system/tokens.css">
+<link rel="stylesheet" href="../../design-system/tokens.css">
 <style>
   body { margin: 0; padding: var(--space-6); background: var(--color-background); color: var(--color-text); font-family: var(--font-body); }
   h1 { font-size: 1.25rem; margin: 0 0 var(--space-4); }
@@ -25,7 +25,7 @@ HTML
 python3 -I - <<'PY'
 p = "Home.html"
 s = open(p, encoding="utf-8").read()
-s = s.replace("<!-- tools:end -->", '<li><a href="plant-log/index.html">Plant log</a>: what I did for each plant</li>\n<!-- tools:end -->')
+s = s.replace("<!-- tools:end -->", '<li><a href="Tools/plant-log/index.html">Plant log</a>: what I did for each plant</li>\n<!-- tools:end -->')
 open(p, "w", encoding="utf-8").write(s)
 PY
 "$ASTELIER_PLUGIN_DIR/bin/astelier-checkpoint" "Add a plant log"

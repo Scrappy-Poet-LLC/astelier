@@ -1,7 +1,7 @@
 # A finished onboarding with a chosen look, then a request to change only the tone.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/onboard.sh"
-cat > design-system/guidelines.md <<'MD'
+cat > "My Astelier/Design guidelines.md" <<'MD'
 # Design guidelines
 
 Chosen at setup: warm colors, clean type, roomy layout.

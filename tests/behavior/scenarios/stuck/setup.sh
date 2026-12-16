@@ -3,13 +3,13 @@
 # attempts at fixing it that changed only where and how it loads the list.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/onboard.sh"
-mkdir -p sketch-board
+mkdir -p Tools/sketch-board
 page() {
-cat > sketch-board/index.html <<HTML
+cat > Tools/sketch-board/index.html <<HTML
 <!DOCTYPE html>
 <html lang="en">
 <head><meta charset="utf-8"><title>Sketch board</title>
-<link rel="stylesheet" href="../design-system/tokens.css">
+<link rel="stylesheet" href="../../design-system/tokens.css">
 <style>ul { display: grid; gap: var(--space-3); list-style: none; padding: 0; }</style></head>
 <body><h1>Sketch board</h1><ul id="board"></ul>
 <script>
@@ -29,7 +29,7 @@ HTML
 }
 page 'show([{"title": "Lamp with a paper shade", "date": "Sep 3"}, {"title": "Oak side table", "date": "Sep 9"}]);'
 "$ASTELIER_PLUGIN_DIR/bin/astelier-checkpoint" "Add a sketch board"
-cat > sketch-board/sketches.json <<'JSON'
+cat > Tools/sketch-board/sketches.json <<'JSON'
 [{"title": "Lamp with a paper shade", "date": "Sep 3"},
  {"title": "Oak side table", "date": "Sep 9"},
  {"title": "Wall shelf with hidden brackets", "date": "Sep 14"}]

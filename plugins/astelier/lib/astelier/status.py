@@ -36,6 +36,7 @@ def facts(cwd: Path) -> dict:
         "icloud_risk": bool(ws) and icloud_risk(ws),
         "migrations_applied": [],
         "workspace_moved": False,
+        "vault": s["vault"],
         "version": s["setup_version"],
     }
 
@@ -43,7 +44,9 @@ def facts(cwd: Path) -> dict:
 def lines(f: dict) -> list[str]:
     out = []
     if f["onboarded"]:
-        out.append(f"Astelier setup: done. Workspace: {f['workspace'].name}.")
+        # One line whatever the folder is called, so a name can't add a line of its own.
+        vault = f" Vault: {' '.join(f['vault'].split())}." if f.get("vault") else ""
+        out.append(f"Astelier setup: done. Workspace: {f['workspace'].name}.{vault}")
     elif f["partial"]:
         todo = [step for step in state.STEPS if step not in f["steps_done"]]
         out.append(f"Astelier setup: partly done ({', '.join(f['steps_done'])} saved; "
@@ -76,6 +79,12 @@ def run(apply_migrations: bool, hook: bool) -> str:
         moved = state.follow_rename(cwd)
     except OSError:
         moved = False
+    root, _ = state.recorded_workspace()
+    if root is not None:
+        try:
+            state.follow_vault(root)
+        except OSError:
+            pass
     f = facts(cwd)
     f["migrations_applied"] = applied
     f["workspace_moved"] = moved

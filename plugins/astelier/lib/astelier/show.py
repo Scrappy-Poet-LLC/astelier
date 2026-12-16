@@ -1,11 +1,13 @@
 """Open a file from the friend's workspace for them to see, and nothing else.
 
 Opening runs without a permission prompt, so only plain documents inside the
-workspace are opened: never an app, a script, a URL or a file outside it. Notes and
-text (.md, .txt) open in the app the friend named for notes when it's installed,
-otherwise in their Mac's default app. Any file named secrets.txt opens only in
-TextEdit, viewed or edited: a notes app such as Obsidian may sync its files, and
-keys must stay on the Mac.
+workspace are opened: never an app, a script, a URL given to it or a file outside it.
+Notes and text (.md, .txt) open in the app the friend named for notes when it's
+installed, otherwise in their Mac's default app. When that app is Obsidian, a note
+inside the vault opens through Obsidian's own link to that note (built here from the
+checked path), since handing Obsidian the file brings it forward without opening the
+note. Any file named secrets.txt opens only in TextEdit, viewed or edited: a notes app
+such as Obsidian may sync its files, and keys must stay on the Mac.
 """
 
 from __future__ import annotations
@@ -16,6 +18,7 @@ import stat
 import subprocess
 import unicodedata
 from pathlib import Path
+from urllib.parse import quote
 from typing import Callable, Sequence, Tuple
 
 from . import paths
@@ -28,6 +31,10 @@ SECRETS_NAME = "secrets.txt"
 # Opened in the app the friend named for notes. The user accepted that any app they
 # name opens these without a prompt; secrets.txt is the exception, always TextEdit.
 TEXT_DOCS = frozenset({".md", ".txt"})
+# Obsidian, known by its app name or its bundle identifier (believed to be md.obsidian;
+# not checked on a Mac with Obsidian), opens a vault's note through its own link.
+OBSIDIAN_NAME = "obsidian"
+OBSIDIAN_ID = "md.obsidian"
 # Apps that run the files they open: never a notes app (user decision; any other installed
 # app is allowed). Compared after NFC and casefold, without a trailing ".app".
 RUNNERS = frozenset({"terminal", "iterm", "iterm2", "script editor", "automator", "warp",
@@ -54,17 +61,29 @@ RUNNER_IDS = frozenset({"com.apple.Terminal", "com.googlecode.iterm2", "com.appl
 RUNNER_ID_PREFIXES = ("dev.warp",)
 
 
-def _runs_files_bundle(bundle: Path) -> bool:
-    """True when the bundle's identifier is a runner's, or it can't be read."""
+def _bundle_id(bundle: Path) -> str | None:
+    """The bundle's identifier, or None when it can't be read."""
     try:
         with open(bundle / "Contents" / "Info.plist", "rb") as f:
             info = plistlib.load(f)
     except (OSError, ValueError, plistlib.InvalidFileException):
-        return True
+        return None
     ident = info.get("CFBundleIdentifier") if isinstance(info, dict) else None
-    if not isinstance(ident, str):
+    return ident if isinstance(ident, str) else None
+
+
+def _runs_files_bundle(bundle: Path) -> bool:
+    """True when the bundle's identifier is a runner's, or it can't be read."""
+    ident = _bundle_id(bundle)
+    if ident is None:
         return True
     return ident in RUNNER_IDS or ident.startswith(RUNNER_ID_PREFIXES)
+
+
+def obsidian_link(note: Path) -> str:
+    """Obsidian's link that opens the note at this absolute path, every character but
+    letters, digits and "-._~" percent-encoded, so the path can't add to the link."""
+    return "obsidian://open?path=" + quote(str(note), safe="")
 
 
 def find_app(name: str) -> Path | None:
@@ -121,12 +140,16 @@ def viewable(root: Path, target: Path) -> Checked:
 
 
 def secrets_file(root: Path, target: Path) -> Checked:
-    """A `<tool>/data/secrets.txt` inside the workspace, checked, or Refused."""
+    """A tool's `data/secrets.txt` inside the workspace (`Tools/<tool>/data/secrets.txt`,
+    or `<tool>/data/secrets.txt` for a tool an adopted folder already held), checked, or
+    Refused."""
     resolved, info = _inside(root, target)
     rel = resolved.relative_to(root.resolve()).parts
     # macOS's default file system ignores case, so Data/Secrets.TXT is the same file.
     folded = [unicodedata.normalize("NFC", part).casefold() for part in rel]
-    if len(rel) != 3 or folded[1] != "data" or folded[2] != SECRETS_NAME:
+    if len(folded) == 4 and folded[0] == "tools":
+        folded = folded[1:]
+    if len(folded) != 3 or folded[1] != "data" or folded[2] != SECRETS_NAME:
         raise Refused("Only a tool's secrets file opens for editing, so nothing was opened.")
     return resolved, info
 
@@ -151,11 +174,28 @@ def _run_open(args: Sequence[str]) -> None:
     subprocess.run(["open", *args], check=True)
 
 
+def _is_obsidian(app: Path) -> bool:
+    name = unicodedata.normalize("NFC", app.stem).casefold()
+    return name == OBSIDIAN_NAME or _bundle_id(app) == OBSIDIAN_ID
+
+
+def _in_vault(resolved: Path, vault: Path | None) -> bool:
+    if vault is None:
+        return False
+    try:
+        resolved.relative_to(vault.resolve())
+    except (ValueError, OSError, RuntimeError):
+        return False
+    return True
+
+
 def show(root: Path, target: Path, edit: bool = False,
-         opener: Callable[[Sequence[str]], None] = _run_open, text_app: str = "") -> Path:
+         opener: Callable[[Sequence[str]], None] = _run_open, text_app: str = "",
+         vault: Path | None = None) -> Path:
     """Opens target (resolved against root when relative) and returns its resolved path.
     `text_app` names the friend's notes app; it's checked again here, and the Mac's
-    default app stands in when it's missing."""
+    default app stands in when it's missing. `vault` is the workspace's Obsidian vault
+    folder, if it has one."""
     target = target if target.is_absolute() else root / target
     if edit:
         resolved = _still_the_same(secrets_file(root, target))
@@ -166,6 +206,9 @@ def show(root: Path, target: Path, edit: bool = False,
         # macOS's default file system ignores case, so Secrets.TXT is the same name.
         if unicodedata.normalize("NFC", resolved.name).casefold() == SECRETS_NAME:
             opener(["-e", str(resolved)])
+        elif (app and resolved.suffix.lower() == ".md" and _is_obsidian(app)
+              and _in_vault(resolved, vault)):
+            opener([obsidian_link(resolved)])
         elif app and resolved.suffix.lower() in TEXT_DOCS:
             opener(["-a", str(app), str(resolved)])
         else:

@@ -22,7 +22,7 @@ def state_path() -> Path:
 def read() -> dict:
     """The saved state, with defaults filled in; an unreadable file counts as empty."""
     state = {"setup_version": 0, "steps_done": [], "workspace": "", "workspace_id": "",
-             "model": MAIN_MODELS[0]}
+             "vault": "", "vault_id": "", "model": MAIN_MODELS[0]}
     try:
         data = json.loads(state_path().read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -35,8 +35,9 @@ def read() -> dict:
         state["steps_done"] = [s for s in STEPS if s in data["steps_done"]]
     if isinstance(data.get("workspace"), str):
         state["workspace"] = data["workspace"]
-    if isinstance(data.get("workspace_id"), str):
-        state["workspace_id"] = data["workspace_id"]
+    for key in ("workspace_id", "vault", "vault_id"):
+        if isinstance(data.get(key), str):
+            state[key] = data[key]
     if data.get("model") in MAIN_MODELS:
         state["model"] = data["model"]
     return state
@@ -58,7 +59,8 @@ def write(state: dict) -> None:
 
 
 def record_step(step: str, current_version: int, workspace: str | None = None,
-                workspace_id: str | None = None) -> None:
+                workspace_id: str | None = None, vault: str | None = None,
+                vault_id: str | None = None) -> None:
     """Note a finished setup step. The first one stamps `current_version`:
     a fresh setup already has everything the migrations would add."""
     if step not in STEPS:
@@ -70,6 +72,10 @@ def record_step(step: str, current_version: int, workspace: str | None = None,
         state["workspace"] = workspace
     if workspace_id is not None:
         state["workspace_id"] = workspace_id
+    if vault is not None:
+        state["vault"] = vault
+    if vault_id is not None:
+        state["vault_id"] = vault_id
     if not state["setup_version"]:
         state["setup_version"] = current_version
     write(state)
@@ -107,6 +113,22 @@ def follow_rename(folder: Path) -> bool:
     current["workspace"] = str(resolved)
     write(current)
     _follow_in_profile(resolved)
+    return True
+
+
+def follow_vault(root: Path) -> bool:
+    """Re-point the recorded vault folder name when the vault was renamed in Obsidian:
+    the recorded folder no longer holds the recorded vault id, and exactly one other
+    subfolder does. When several do (a copy), the record is kept. True when the record
+    was updated."""
+    current = read()
+    if not current["vault_id"]:
+        return False
+    found = workspace.find_vault(Path(root), current["vault_id"], current["vault"] or None)
+    if found is None or found.name == current["vault"]:
+        return False
+    current["vault"] = found.name
+    write(current)
     return True
 
 

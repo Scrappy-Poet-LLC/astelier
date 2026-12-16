@@ -1,6 +1,7 @@
 #!/usr/bin/env -S python3 -I
-"""Open a page, picture or document from the workspace (text in the friend's notes app),
-or a tool's secrets file in TextEdit."""
+"""Open a page, picture or document from the workspace (text in the friend's notes app,
+a note in the vault through Obsidian's link when that's their notes app), or a tool's
+secrets file in TextEdit."""
 
 from __future__ import annotations
 
@@ -11,7 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "lib"))
 
-from astelier import profile, show, state  # noqa: E402
+from astelier import profile, show, state, workspace  # noqa: E402
 
 
 def main(argv=None) -> int:
@@ -28,7 +29,10 @@ def main(argv=None) -> int:
         return 2
     try:
         saved = profile.read()
-        show.show(root, Path(args[0]), edit=edit, text_app=saved.editor if saved else "")
+        recorded = state.read()
+        vault = workspace.find_vault(root, recorded["vault_id"] or None, recorded["vault"] or None)
+        show.show(root, Path(args[0]), edit=edit, text_app=saved.editor if saved else "",
+                  vault=vault)
     except show.Refused as e:
         print(str(e))
         return 2

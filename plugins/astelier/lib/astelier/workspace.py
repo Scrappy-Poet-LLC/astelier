@@ -36,6 +36,11 @@ BULK_SUFFIXES = frozenset({
 })
 LEFT_OUT_HEADING = "# Left out of saved versions at setup: large files and media."
 
+# Lines that keep tools' information and secrets out of the history at any depth (tools
+# live in Tools/<tool>/, adopted ones at the top level). Every checkpoint makes sure the
+# workspace's .gitignore has them before anything is added.
+PROTECTED = ("**/data/", "**/secrets.txt", "**/.env", "**/*.key", "**/*.pem")
+
 
 # Checkpoints run without a permission prompt, so nothing inside the workspace's
 # own git setup (hooks, fsmonitor, attributes, signing, system config) may run code
@@ -62,30 +67,91 @@ class LinkedPath(Exception):
 
 LINKED_MESSAGE = "Something in that folder is a shortcut to another place, so nothing was done."
 
-# What setup writes, as (destination, template). Their folders and the history
-# folder are checked for links too.
+# What setup writes at the workspace root, as (destination, template). Their folders and
+# the history folder are checked for links too.
 LAYOUT = [
     (".gitignore", "gitignore"),
     ("CLAUDE.md", "workspace-CLAUDE.md"),
     ("Home.html", "Home.html"),
     ("design-system/tokens.css", "design-system/tokens.css"),
-    ("design-system/guidelines.md", "design-system/guidelines.md"),
     (".team/notes.md", "team/notes.md"),
     (".team/usage-log.md", "team/usage-log.md"),
-    ("Research/README.md", "research/README.md"),
 ]
 WORKSPACE_ID = ".team/workspace-id"
-OBSIDIAN_APP = ".obsidian/app.json"
-_WRITTEN = (".git", "design-system", ".team", "Research", WORKSPACE_ID, ".obsidian",
-            OBSIDIAN_APP, *(dest for dest, _ in LAYOUT))
+# Every new tool's source lives in its own folder in here. Folders an adopted workspace
+# already held stay where they were.
+TOOLS = "Tools"
+_WRITTEN = (".git", "design-system", ".team", TOOLS, WORKSPACE_ID,
+            *(dest for dest, _ in LAYOUT))
 
-# The workspace is also an Obsidian vault. Its settings are saved with everything else,
-# except the files Obsidian rewrites on every click; these lines are in the gitignore
-# template and added to an adopted folder's own .gitignore.
-OBSIDIAN_VOLATILE = (".obsidian/workspace*.json", ".obsidian/cache")
-# Kept out of Obsidian's file list (Settings > Files and links > Excluded files): package
-# folders, tools' data folders and the history. A filter between slashes is a pattern.
-OBSIDIAN_SETTINGS = {"userIgnoreFilters": ["node_modules/", ".git/", "/^[^/]+/data(/|$)/"]}
+# The Obsidian vault: a subfolder of the workspace holding what the friend reads (research,
+# the design guidelines). Tool source is never inside it, so Obsidian shows nothing to hide.
+# Renaming the vault in Obsidian renames only this folder; the id file inside it lets the
+# pack find it again under its new name.
+VAULT_NAME = "My Astelier"
+VAULT_ID = ".obsidian/astelier-vault.json"
+# What setup writes inside the vault, as (destination, template).
+VAULT_LAYOUT = [
+    ("Research/README.md", "vault/Research/README.md"),
+    ("Design guidelines.md", "vault/Design guidelines.md"),
+]
+_VAULT_WRITTEN = (".obsidian", "Research", VAULT_ID, *(dest for dest, _ in VAULT_LAYOUT))
+
+# Obsidian's own settings are saved with everything else, except the files it rewrites on
+# every click; these lines, matching any vault at any depth, are in the gitignore
+# template and merged into the workspace's .gitignore on every setup run.
+OBSIDIAN_VOLATILE = ("**/.obsidian/workspace*.json", "**/.obsidian/cache")
+
+
+def _read_id_text(text: str) -> str | None:
+    text = text.strip()
+    return text if len(text) == 32 and all(c in "0123456789abcdef" for c in text) else None
+
+
+def read_vault_id(folder: Path) -> str | None:
+    """The vault id in `folder`, or None when it isn't the pack's vault. Links are never
+    followed: the folder, its .obsidian and the id file must all be real."""
+    folder = Path(folder)
+    if any(p.is_symlink() for p in (folder, folder / ".obsidian", folder / VAULT_ID)):
+        return None
+    try:
+        data = json.loads((folder / VAULT_ID).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    ident = data.get("id") if isinstance(data, dict) else None
+    return _read_id_text(ident) if isinstance(ident, str) else None
+
+
+def vaults(root: Path, vault_id: str | None = None) -> list[Path]:
+    """The workspace's immediate subfolders holding a vault id (`vault_id` when given),
+    by name."""
+    try:
+        entries = sorted(Path(root).iterdir(), key=lambda p: p.name)
+    except OSError:
+        return []
+    found = []
+    for entry in entries:
+        if entry.is_symlink() or not entry.is_dir():
+            continue
+        ident = read_vault_id(entry)
+        if ident and (vault_id is None or ident == vault_id):
+            found.append(entry)
+    return found
+
+
+def find_vault(root: Path, vault_id: str | None = None,
+               recorded: str | None = None) -> Path | None:
+    """The vault folder, or None. The `recorded` name wins while that folder still holds
+    `vault_id` (any vault id when None). Otherwise it's the one immediate subfolder that
+    holds it; when several do (a copy of the vault), none is picked, so a copy is never
+    taken for the vault."""
+    if recorded and "/" not in recorded and recorded not in (".", ".."):
+        candidate = Path(root) / recorded
+        ident = read_vault_id(candidate) if candidate.is_dir() else None
+        if ident and (vault_id is None or ident == vault_id):
+            return candidate
+    found = vaults(root, vault_id)
+    return found[0] if len(found) == 1 else None
 
 
 UNSAFE_CONFIG_MESSAGE = ("Saving a version was stopped because something in your workspace's "
@@ -117,10 +183,11 @@ def _render(name: str, friend_name: str) -> str:
                 .replace("{{updated}}", datetime.now().strftime("%Y-%m-%d %H:%M")))
 
 
-def _refuse_links(root: Path) -> None:
+def _refuse_links(root: Path, vault: str) -> None:
     """Raises LinkedPath when anything setup writes, or a folder it writes into, is a
     symlink: an adopted folder could otherwise send a write outside the workspace."""
-    if any((root / rel).is_symlink() for rel in _WRITTEN):
+    written = (*_WRITTEN, vault, *(f"{vault}/{rel}" for rel in _VAULT_WRITTEN))
+    if any((root / rel).is_symlink() for rel in written):
         raise LinkedPath(LINKED_MESSAGE)
 
 
@@ -167,15 +234,21 @@ def _ignore_pattern(rel: str) -> str:
     return "/" + stripped + "\\ " * (len(escaped) - len(stripped))
 
 
-def _ensure_ignored(root: Path, lines: tuple[str, ...]) -> None:
-    """Append any of `lines` an adopted folder's own .gitignore lacks."""
+def _ensure_ignored(root: Path, lines: tuple[str, ...]) -> bool:
+    """Append any of `lines` the workspace's .gitignore lacks, creating it when missing.
+    True when it changed. Raises UnsafeGitConfig when .gitignore is a link: it's never
+    read or written through."""
     ignore = root / ".gitignore"
-    text = ignore.read_text(encoding="utf-8")
+    if ignore.is_symlink():
+        raise UnsafeGitConfig
+    text = ignore.read_text(encoding="utf-8") if ignore.exists() else ""
     missing = [line for line in lines if line not in text.splitlines()]
-    if missing:
-        if text and not text.endswith("\n"):
-            text += "\n"
-        _write_new(ignore, text + "\n".join(missing) + "\n")
+    if not missing:
+        return False
+    if text and not text.endswith("\n"):
+        text += "\n"
+    _write_new(ignore, text + "\n".join(missing) + "\n")
+    return True
 
 
 def _template_ignore_lines() -> tuple[str, ...]:
@@ -194,10 +267,10 @@ def _set_up_before(root: Path) -> bool:
 def read_id(root: Path) -> str | None:
     """The workspace's id, kept in its team notes so it survives a rename, or None."""
     try:
-        text = (Path(root) / WORKSPACE_ID).read_text(encoding="utf-8").strip()
+        text = (Path(root) / WORKSPACE_ID).read_text(encoding="utf-8")
     except (OSError, ValueError):
         return None
-    return text if len(text) == 32 and all(c in "0123456789abcdef" for c in text) else None
+    return _read_id_text(text)
 
 
 def _leave_out_bulk(root: Path) -> list[str]:
@@ -225,16 +298,18 @@ def _leave_out_bulk(root: Path) -> list[str]:
     return found
 
 
-def init(root: Path, friend_name: str) -> list[str]:
+def init(root: Path, friend_name: str, vault_name: str | None = None) -> list[str]:
     """Create the workspace layout and its first checkpoint; safe to run again.
 
     The folder may already hold the friend's own files, and its own history: they're
-    kept. Until the pack's first save exists, every line of the template .gitignore
-    (secrets, data folders, Obsidian's volatile files) is merged into the folder's own
-    .gitignore and its large files and bulk media are added, before anything is
-    saved. Returns those paths (empty on a rerun). Starter files that already exist are never
-    replaced, and a checkpoint is made only when something was added or no
-    checkpoint exists yet (an interrupted run).
+    kept where they are. The vault is `vault_name` (the recorded one) while it holds a
+    vault id, else the one subfolder holding a vault id, whatever it's called now, else a
+    new `My Astelier`. On every run, every line of the template .gitignore (secrets, data
+    folders, Obsidian's volatile files) is merged into the folder's .gitignore. Until the
+    pack's first save exists, the folder's large files and bulk media are also added to
+    it, before anything is saved. Returns those paths (empty on a rerun). Starter files
+    that already exist are never replaced, and a checkpoint is made only when something
+    was added or no checkpoint exists yet (an interrupted run).
 
     Raises UnsafeGitConfig, changing nothing, when an existing repository's config
     holds a setting outside the known-safe set, and LinkedPath, changing nothing,
@@ -242,24 +317,30 @@ def init(root: Path, friend_name: str) -> list[str]:
     """
     root = Path(root)
     root.mkdir(parents=True, exist_ok=True)
-    _refuse_links(root)
+    existing = vaults(root)
+    # With several vaults and none of them the recorded one, starter files go into the
+    # first: setup never makes another vault next to existing ones.
+    vault = find_vault(root, None, vault_name) or (existing[0] if existing else root / VAULT_NAME)
+    _refuse_links(root, vault.name)
     if (root / ".git").exists():
         _check_config(root)
     else:
         _git(root, "init", "-q")
     _set_identity(root, friend_name)
     added = [_write_if_missing(root / dest, tmpl, friend_name) for dest, tmpl in LAYOUT]
+    added += [_write_if_missing(vault / dest, tmpl, friend_name) for dest, tmpl in VAULT_LAYOUT]
+    (root / TOOLS).mkdir(exist_ok=True)
     if not (root / WORKSPACE_ID).exists():
         _write_new(root / WORKSPACE_ID, secrets.token_hex(16) + "\n")
         added.append(True)
-    obsidian = root / OBSIDIAN_APP
-    if not (root / ".obsidian").exists():
-        obsidian.parent.mkdir()
-        _write_new(obsidian, json.dumps(OBSIDIAN_SETTINGS, indent=2) + "\n")
+    if read_vault_id(vault) is None:
+        (vault / ".obsidian").mkdir(parents=True, exist_ok=True)
+        _write_new(vault / VAULT_ID, json.dumps({"id": secrets.token_hex(16)}) + "\n")
         added.append(True)
+    # Every run, not only the first: a workspace set up before a line was added gets it.
+    added.append(_ensure_ignored(root, _template_ignore_lines()))
     left_out: list[str] = []
     if not _set_up_before(root):
-        _ensure_ignored(root, _template_ignore_lines())
         left_out = _leave_out_bulk(root)
         checkpoint(root, FIRST_CHECKPOINT)
     elif any(added):
@@ -271,10 +352,11 @@ def checkpoint(root: Path, message: str) -> bool:
     """Save everything that changed under `message`. False when nothing changed.
 
     Raises UnsafeGitConfig, saving nothing, when the workspace's git config
-    holds any setting outside the known-safe set.
+    holds any setting outside the known-safe set, or its .gitignore is a link.
     """
     root = Path(root)
     _check_config(root)
+    _ensure_ignored(root, PROTECTED)
     _git(root, "add", "-A")
     if not _git(root, "status", "--porcelain").strip():
         return False
