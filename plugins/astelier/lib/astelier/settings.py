@@ -96,6 +96,10 @@ ASTELIER_SETTINGS = {
                            "autoUpdate": True}
     },
     "enabledPlugins": {PLUGIN_KEY: True},
+    # Desktop sessions run with the auto-updater off, so plugins never update there on their
+    # own; this asks Claude Code to update them anyway. Untested in the desktop app: the
+    # install-session runbook checks it a day after install.
+    "env": {"FORCE_AUTOUPDATE_PLUGINS": "1"},
 }
 
 
@@ -176,7 +180,7 @@ def merge(existing: dict, model: str = "opus") -> dict:
     perms["allow"] = _union(kept, pack["permissions"]["allow"])
     out["permissions"] = perms
 
-    for key in ("extraKnownMarketplaces", "enabledPlugins"):
+    for key in ("extraKnownMarketplaces", "enabledPlugins", "env"):
         section = out.get(key)
         if not isinstance(section, dict):
             section = {}

@@ -81,16 +81,21 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(got["extraKnownMarketplaces"][settings.MARKETPLACE_NAME],
                          {"source": {"source": "github", "repo": REPO}, "autoUpdate": True})
         self.assertEqual(got["enabledPlugins"], {settings.PLUGIN_KEY: True})
+        self.assertEqual(got["env"], {"FORCE_AUTOUPDATE_PLUGINS": "1"})
         self.assertEqual(set(got), {"model", "fallbackModel", "autoContinueAtUsageLimit",
-                                    "permissions", "extraKnownMarketplaces", "enabledPlugins"})
+                                    "permissions", "extraKnownMarketplaces", "enabledPlugins",
+                                    "env"})
 
     def test_existing_personal_keys_kept(self):
-        personal = {"theme": "dark", "outputStyle": "Explanatory", "env": {"A": "1"}}
+        personal = {"theme": "dark", "outputStyle": "Explanatory",
+                    "env": {"A": "1", "FORCE_AUTOUPDATE_PLUGINS": "0"}}
         self.write(personal)
         self.assertEqual(self.run_cli().returncode, 0)
         got = self.read()
-        for k, v in personal.items():
-            self.assertEqual(got[k], v)
+        for k in ("theme", "outputStyle"):
+            self.assertEqual(got[k], personal[k])
+        # Their own environment is kept; the pack wins only on its one key.
+        self.assertEqual(got["env"], {"A": "1", "FORCE_AUTOUPDATE_PLUGINS": "1"})
 
     def test_astelier_wins_on_essentials(self):
         self.write({"model": "haiku", "permissions": {"defaultMode": "bypassPermissions"}})
