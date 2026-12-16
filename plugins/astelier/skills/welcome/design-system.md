@@ -1,6 +1,6 @@
 # The personal design system
 
-Three files in the workspace's `design-system/` folder. Every tool links `tokens.css` and follows `guidelines.md`; Claude Design reads both. Keep every variable name below: existing tools depend on them.
+Three files: `design-system/tokens.css` and `design-system/sample.html` in the workspace, and `Design guidelines.md` in the vault folder (`My Astelier`), where they can read it in Obsidian. Every tool links `tokens.css` and follows the guidelines; Claude Design reads both. Keep every variable name below: existing tools depend on them.
 
 ## Values for each answer
 
@@ -55,7 +55,7 @@ An answer in their own words ("earthy greens", "like a magazine") gets values in
 }
 ```
 
-## guidelines.md
+## Design guidelines.md
 
 ```markdown
 # Design guidelines
@@ -71,4 +71,4 @@ Chosen at setup: <mood> colors, <feel> type, <density> layout.
 
 ## sample.html
 
-One screen that shows the look: a page title, a short paragraph, a card with a heading, a line of muted text and an accent button. It links `tokens.css` (same folder), uses only those variables, and has no scripts.
+One screen that shows the look: a page title, a short paragraph, a card with a heading, a line of muted text and an accent button. It links `tokens.css` (same folder), uses only those variables, and has no scripts, so it opens in the Browser pane.
