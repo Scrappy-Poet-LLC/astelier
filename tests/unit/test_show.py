@@ -13,6 +13,7 @@ from astelier import show
 from . import fake_app
 
 BIN = Path(__file__).resolve().parents[2] / "plugins" / "astelier" / "bin"
+STUB_BIN = Path(__file__).resolve().parents[1] / "behavior" / "stub-bin"
 
 
 class ShowTest(unittest.TestCase):
@@ -73,6 +74,42 @@ class ShowTest(unittest.TestCase):
         self.assertEqual(self.calls, [["-a", str(bundle), str(note.resolve())],
                                       ["-a", str(bundle), str(text.resolve())]])
 
+    def test_vault_notes_open_through_obsidians_link(self):
+        bundle = fake_app(self.with_apps(), "Obsidian", "md.obsidian")
+        vault = self.root / "My Astelier"
+        note = self.file("My Astelier/Research/2026-12-16 pricing & costs?.md")
+        text = self.file("My Astelier/Research/list.txt")
+        outside = self.file("timer/README.md")
+        secrets = self.file("My Astelier/secrets.txt")
+        for rel in ("My Astelier/Research/2026-12-16 pricing & costs?.md",
+                    "My Astelier/Research/list.txt", "timer/README.md", "My Astelier/secrets.txt"):
+            show.show(self.root, Path(rel), opener=self.calls.append, text_app="Obsidian",
+                      vault=vault)
+        link = "obsidian://open?path=" + str(note.resolve()).replace("/", "%2F").replace(
+            " ", "%20").replace("&", "%26").replace("?", "%3F").replace("'", "%27")
+        self.assertEqual(self.calls, [[link],
+                                      ["-a", str(bundle), str(text.resolve())],
+                                      ["-a", str(bundle), str(outside.resolve())],
+                                      ["-e", str(secrets.resolve())]])
+
+    def test_obsidian_is_known_by_name_or_identifier(self):
+        apps = self.with_apps()
+        fake_app(apps, "Obsidian")
+        fake_app(apps, "Vault Notes", "md.obsidian")
+        other = fake_app(apps, "Typora")
+        note = self.file("My Astelier/idea.md")
+        for app in ("Obsidian", "Vault Notes", "Typora"):
+            show.show(self.root, Path("My Astelier/idea.md"), opener=self.calls.append,
+                      text_app=app, vault=self.root / "My Astelier")
+        self.assertTrue(all(c[0].startswith("obsidian://open?path=") for c in self.calls[:2]))
+        self.assertEqual(self.calls[2], ["-a", str(other), str(note.resolve())])
+
+    def test_without_a_vault_obsidian_gets_the_file(self):
+        bundle = fake_app(self.with_apps(), "Obsidian", "md.obsidian")
+        note = self.file("My Astelier/idea.md")
+        self.view("My Astelier/idea.md")
+        self.assertEqual(self.calls, [["-a", str(bundle), str(note.resolve())]])
+
     def test_falls_back_to_the_default_app_when_the_notes_app_is_gone(self):
         self.with_apps()
         page = self.file("timer/README.md")
@@ -98,6 +135,18 @@ class ShowTest(unittest.TestCase):
         self.calls.clear()
         self.open_("timer/data/secrets.txt")
         self.assertEqual(self.calls, [["-e", str(secrets.resolve())]])
+
+    def test_secrets_in_the_tools_folder_open_for_editing(self):
+        secrets = self.file("Tools/lamp/data/secrets.txt")
+        self.open_("Tools/lamp/data/secrets.txt", edit=True)
+        # macOS's file system ignores case, so the folder names may come in any case.
+        self.open_("tools/lamp/Data/secrets.txt", edit=True)
+        self.assertEqual([[a.casefold() for a in c] for c in self.calls],
+                         [["-e", str(secrets.resolve()).casefold()]] * 2)
+        for rel in ("Other/lamp/data/secrets.txt", "Tools/a/lamp/data/secrets.txt"):
+            self.file(rel)
+            self.calls.clear()
+            self.refused(rel, edit=True)
 
     def test_secrets_in_any_case_open_in_textedit(self):
         fake_app(self.with_apps(), "Obsidian")
@@ -234,6 +283,35 @@ class ShowCliTest(unittest.TestCase):
                                env={**os.environ, "ASTELIER_HOME": home})
         self.assertEqual(r.returncode, 2)
         self.assertEqual(r.stdout.strip(), "Your workspace isn't set up yet.")
+
+    def test_a_vault_note_opens_in_obsidian_through_the_recorded_vault(self):
+        from astelier import profile, state, workspace
+        from . import fake_app
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp).resolve()
+            (home / "gitconfig").write_text("")
+            env = {**os.environ, "ASTELIER_HOME": str(home), "GIT_CONFIG_NOSYSTEM": "1",
+                   "GIT_CONFIG_GLOBAL": str(home / "gitconfig"),
+                   "PATH": f"{STUB_BIN}:{os.environ['PATH']}"}
+            fake_app(home / "Applications", "Obsidian", "md.obsidian")
+            ws = home / "Tools Folder"
+            ws.mkdir()
+            setup = subprocess.run([sys.executable, "-I", str(BIN / "astelier-setup"), "profile",
+                                    "--name", "Ana", "--editor", "Obsidian"],
+                                   capture_output=True, text=True, env=env)
+            self.assertEqual(setup.returncode, 0, setup.stdout)
+            setup = subprocess.run([sys.executable, "-I", str(BIN / "astelier-setup"), "workspace",
+                                    str(ws)], capture_output=True, text=True, env=env)
+            self.assertEqual(setup.returncode, 0, setup.stdout)
+            (ws / "My Astelier").rename(ws / "Notes")
+            for rel in ("Notes/Design guidelines.md", "Home.html"):
+                r = subprocess.run([sys.executable, "-I", str(BIN / "astelier-show"), rel],
+                                   capture_output=True, text=True, env=env)
+                self.assertEqual(r.returncode, 0, r.stdout)
+            opened = (home / "opened.log").read_text().splitlines()
+        guidelines = str(ws / "Notes" / "Design guidelines.md").replace("/", "%2F").replace(" ", "%20")
+        self.assertEqual(opened, ["obsidian://open?path=" + guidelines,
+                                  str(ws / "Home.html")])
 
     def test_rejects_flags_other_than_edit(self):
         r = subprocess.run([sys.executable, "-I", str(BIN / "astelier-show"), "-a", "Terminal"],
