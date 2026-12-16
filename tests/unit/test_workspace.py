@@ -153,12 +153,54 @@ class WorkspaceTest(unittest.TestCase):
         data = self.root / "Tools" / "lamp" / "data"
         data.mkdir(parents=True)
         (data / "secrets.txt").write_text("key")
-        (data / "parts.csv").write_text("a,b\n")
+        (data / "log.json").write_text("{}")
+        (self.root / "Tools" / "lamp" / "index.html").write_text("hi")
+        (self.root / "Tools" / "lamp" / "secrets.txt").write_text("key")
+        (self.root / "Tools" / "lamp" / "deploy.pem").write_text("key")
+        (self.root / "Tools" / "lamp" / ".env").write_text("KEY=1")
+        self.assertTrue(workspace.checkpoint(self.root, "Add the lamp"))
+        tracked = self.git("ls-files").splitlines()
+        self.assertEqual([t for t in tracked if t.startswith("Tools/")], ["Tools/lamp/index.html"])
+        self.assertTrue(set(workspace.PROTECTED) <= set(workspace._template_ignore_lines()))
+
+    def test_checkpoint_fixes_an_old_ignore_file_before_saving(self):
+        workspace.init(self.root, "Ana")
+        (self.root / ".gitignore").write_text("*/data/\n.DS_Store")
+        self.git("commit", "-qam", "An older ignore file")
+        data = self.root / "Tools" / "lamp" / "data"
+        data.mkdir(parents=True)
+        (data / "secrets.txt").write_text("key")
+        (data / "log.json").write_text("{}")
         (self.root / "Tools" / "lamp" / "index.html").write_text("hi")
         self.assertTrue(workspace.checkpoint(self.root, "Add the lamp"))
         tracked = self.git("ls-files").splitlines()
-        self.assertIn("Tools/lamp/index.html", tracked)
         self.assertFalse(any("/data/" in t for t in tracked), tracked)
+        lines = (self.root / ".gitignore").read_text().splitlines()
+        self.assertEqual(lines[:2], ["*/data/", ".DS_Store"])
+        for line in workspace.PROTECTED:
+            self.assertIn(line, lines)
+        self.assertEqual(self.git("status", "--porcelain"), "")
+
+    def test_rerun_adds_missing_template_lines_and_saves_them(self):
+        workspace.init(self.root, "Ana")
+        (self.root / ".gitignore").write_text("node_modules/\n")
+        self.git("commit", "-qam", "An older ignore file")
+        workspace.init(self.root, "Ana")
+        lines = (self.root / ".gitignore").read_text().splitlines()
+        self.assertEqual(lines, list(workspace._template_ignore_lines()))
+        self.assertEqual(self.git("status", "--porcelain"), "")
+
+    def test_checkpoint_refuses_a_linked_ignore_file(self):
+        workspace.init(self.root, "Ana")
+        outside = self.base / "outside-ignore"
+        outside.write_text("theirs\n")
+        (self.root / ".gitignore").unlink()
+        (self.root / ".gitignore").symlink_to(outside)
+        (self.root / "note.txt").write_text("hi")
+        with self.assertRaises(workspace.UnsafeGitConfig):
+            workspace.checkpoint(self.root, "Add a note")
+        self.assertEqual(outside.read_text(), "theirs\n")
+        self.assertEqual(self.log(), ["Set up your workspace"])
 
     def test_rerun_keeps_a_renamed_vault(self):
         workspace.init(self.root, "Ana")
@@ -427,9 +469,9 @@ class WorkspaceTest(unittest.TestCase):
         self.assertNotIn("Lamp/data/secrets.txt", tracked)
         self.assertIn("Lamp/index.html", tracked)
         ignore = (self.root / ".gitignore").read_text().splitlines()
-        for line in ("node_modules/", "*/data/", "Tools/*/data/", ".env", "*.key", "*.pem",
-                     ".DS_Store", ".claude/settings.local.json", "*/.obsidian/workspace*.json",
-                     "*/.obsidian/cache"):
+        for line in ("node_modules/", "**/data/", "**/secrets.txt", "**/.env", "**/*.key",
+                     "**/*.pem", ".DS_Store", ".claude/settings.local.json",
+                     "*/.obsidian/workspace*.json", "*/.obsidian/cache"):
             self.assertIn(line, ignore)
         self.assertEqual(ignore[0], "secret-notes/")
 

@@ -1,9 +1,9 @@
 node_modules/
-*/data/
-Tools/*/data/
-.env
-*.key
-*.pem
+**/data/
+**/secrets.txt
+**/.env
+**/*.key
+**/*.pem
 .DS_Store
 .claude/settings.local.json
 */.obsidian/workspace*.json

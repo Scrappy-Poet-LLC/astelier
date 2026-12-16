@@ -36,6 +36,11 @@ BULK_SUFFIXES = frozenset({
 })
 LEFT_OUT_HEADING = "# Left out of saved versions at setup: large files and media."
 
+# Lines that keep tools' information and secrets out of the history at any depth (tools
+# live in Tools/<tool>/, adopted ones at the top level). Every checkpoint makes sure the
+# workspace's .gitignore has them before anything is added.
+PROTECTED = ("**/data/", "**/secrets.txt", "**/.env", "**/*.key", "**/*.pem")
+
 
 # Checkpoints run without a permission prompt, so nothing inside the workspace's
 # own git setup (hooks, fsmonitor, attributes, signing, system config) may run code
@@ -221,15 +226,21 @@ def _ignore_pattern(rel: str) -> str:
     return "/" + stripped + "\\ " * (len(escaped) - len(stripped))
 
 
-def _ensure_ignored(root: Path, lines: tuple[str, ...]) -> None:
-    """Append any of `lines` an adopted folder's own .gitignore lacks."""
+def _ensure_ignored(root: Path, lines: tuple[str, ...]) -> bool:
+    """Append any of `lines` the workspace's .gitignore lacks, creating it when missing.
+    True when it changed. Raises UnsafeGitConfig when .gitignore is a link: it's never
+    read or written through."""
     ignore = root / ".gitignore"
-    text = ignore.read_text(encoding="utf-8")
+    if ignore.is_symlink():
+        raise UnsafeGitConfig
+    text = ignore.read_text(encoding="utf-8") if ignore.exists() else ""
     missing = [line for line in lines if line not in text.splitlines()]
-    if missing:
-        if text and not text.endswith("\n"):
-            text += "\n"
-        _write_new(ignore, text + "\n".join(missing) + "\n")
+    if not missing:
+        return False
+    if text and not text.endswith("\n"):
+        text += "\n"
+    _write_new(ignore, text + "\n".join(missing) + "\n")
+    return True
 
 
 def _template_ignore_lines() -> tuple[str, ...]:
@@ -314,9 +325,10 @@ def init(root: Path, friend_name: str) -> list[str]:
         (vault / ".obsidian").mkdir(parents=True, exist_ok=True)
         _write_new(vault / VAULT_ID, json.dumps({"id": secrets.token_hex(16)}) + "\n")
         added.append(True)
+    # Every run, not only the first: a workspace set up before a line was added gets it.
+    added.append(_ensure_ignored(root, _template_ignore_lines()))
     left_out: list[str] = []
     if not _set_up_before(root):
-        _ensure_ignored(root, _template_ignore_lines())
         left_out = _leave_out_bulk(root)
         checkpoint(root, FIRST_CHECKPOINT)
     elif any(added):
@@ -328,10 +340,11 @@ def checkpoint(root: Path, message: str) -> bool:
     """Save everything that changed under `message`. False when nothing changed.
 
     Raises UnsafeGitConfig, saving nothing, when the workspace's git config
-    holds any setting outside the known-safe set.
+    holds any setting outside the known-safe set, or its .gitignore is a link.
     """
     root = Path(root)
     _check_config(root)
+    _ensure_ignored(root, PROTECTED)
     _git(root, "add", "-A")
     if not _git(root, "status", "--porcelain").strip():
         return False
